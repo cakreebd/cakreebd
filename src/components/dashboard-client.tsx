@@ -167,6 +167,7 @@ type Props =
       profile: EmployerProfile;
       jobs: EmployerJob[];
       plan: "FREE" | "STARTER" | "GROWTH";
+      jobPostsCreated: number;
       analytics: EmployerJobAnalytics[] | null;
       paymentConfigured: boolean;
       planExpiresAt: string | null;
@@ -177,7 +178,7 @@ export default function DashboardClient(props: Props) {
   if (props.mode === "JOB_SEEKER") {
     return <CandidateDashboard section={props.section} profile={props.profile} recommendedJobs={props.recommendedJobs} initialApplications={props.applications} initialSavedJobs={props.savedJobs} notifications={props.notifications} />;
   }
-  return <EmployerDashboard section={props.section} profile={props.profile} initialJobs={props.jobs} plan={props.plan} analytics={props.analytics} paymentConfigured={props.paymentConfigured} planExpiresAt={props.planExpiresAt} notifications={props.notifications} />;
+  return <EmployerDashboard section={props.section} profile={props.profile} initialJobs={props.jobs} plan={props.plan} jobPostsCreated={props.jobPostsCreated} analytics={props.analytics} paymentConfigured={props.paymentConfigured} planExpiresAt={props.planExpiresAt} notifications={props.notifications} />;
 }
 
 function CandidateDashboard({
@@ -624,6 +625,7 @@ function EmployerDashboard({
   profile,
   initialJobs,
   plan: initialPlan,
+  jobPostsCreated: initialJobPostsCreated,
   analytics,
   paymentConfigured,
   planExpiresAt,
@@ -633,6 +635,7 @@ function EmployerDashboard({
   profile: EmployerProfile;
   initialJobs: EmployerJob[];
   plan: EmployerPlanKey;
+  jobPostsCreated: number;
   analytics: EmployerJobAnalytics[] | null;
   paymentConfigured: boolean;
   planExpiresAt: string | null;
@@ -654,6 +657,7 @@ function EmployerDashboard({
   const [registrationNumber, setRegistrationNumber] = useState(profile.companyVerification?.registrationNumber ?? "");
   const [emailNotifications, setEmailNotifications] = useState(profile.emailNotifications);
   const [plan, setPlan] = useState<EmployerPlanKey>(initialPlan);
+  const [jobPostsCreated, setJobPostsCreated] = useState(initialJobPostsCreated);
   const [candidateResults, setCandidateResults] = useState<{
     id: string;
     name: string;
@@ -760,6 +764,7 @@ function EmployerDashboard({
         return;
       }
       setJobs((current) => [{ ...result.job!, applications: [] }, ...current]);
+      setJobPostsCreated((current) => current + 1);
       formElement.reset();
       setSalaryNegotiable(false);
       setMessage("Your job is live and accepting applications.");
@@ -909,6 +914,8 @@ function EmployerDashboard({
   const allApplications = jobs.flatMap((job) => job.applications);
   const totalApplications = allApplications.length;
   const activeJobCount = jobs.filter((job) => job.status === "ACTIVE").length;
+  const totalJobPostLimit = EMPLOYER_PLANS[plan].totalJobPostLimit;
+  const totalJobPostLimitReached = totalJobPostLimit !== null && jobPostsCreated >= totalJobPostLimit;
   const inReviewCount = allApplications.filter((application) => ["SUBMITTED", "REVIEWING"].includes(application.status)).length;
   const shortlistedCount = allApplications.filter((application) => application.status === "SHORTLISTED").length;
   const interviewCount = allApplications.filter((application) => application.interviews.some((interview) => interview.status === "SCHEDULED")).length;
@@ -1012,8 +1019,8 @@ function EmployerDashboard({
               <label className="full-width">Requirements<textarea minLength={10} name="requirements" placeholder="What experience and skills are you looking for?" required rows={4} /></label>
               <label className="full-width">Benefits <span className="label-hint">Optional</span><textarea name="benefits" placeholder="Benefits, leave, learning, and other perks." rows={3} /></label>
               <label className="full-width">Skills and tags <span className="label-hint">Separate with commas</span><input name="tags" placeholder="React, Figma, 3+ years" /></label>
-              <p className="label-hint">Package usage: {activeJobCount} / {EMPLOYER_PLANS[plan].activeJobLimit} active jobs</p>
-              <button className="button button-primary" disabled={busy || activeJobCount >= EMPLOYER_PLANS[plan].activeJobLimit} type="submit">{activeJobCount >= EMPLOYER_PLANS[plan].activeJobLimit ? "Active-job limit reached" : busy ? "Publishing..." : "Publish job"}</button>
+              <p className="label-hint">Package usage: {activeJobCount} / {EMPLOYER_PLANS[plan].activeJobLimit} active jobs{totalJobPostLimit !== null ? ` · ${jobPostsCreated} / ${totalJobPostLimit} lifetime posts` : ""}</p>
+              <button className="button button-primary" disabled={busy || activeJobCount >= EMPLOYER_PLANS[plan].activeJobLimit || totalJobPostLimitReached} type="submit">{activeJobCount >= EMPLOYER_PLANS[plan].activeJobLimit ? "Active-job limit reached" : totalJobPostLimitReached ? "Free post limit reached" : busy ? "Publishing..." : "Publish job"}</button>
             </form>
           </section>}
 
@@ -1064,7 +1071,7 @@ function EmployerDashboard({
         <aside className="dashboard-side-column">
           {section === "overview" && <section className="dashboard-card">
             <p className="section-kicker">YOUR HIRING PACKAGE</p><h2>{EMPLOYER_PLANS[plan].name}</h2>
-            <p>{activeJobCount} of {EMPLOYER_PLANS[plan].activeJobLimit} active job slots used.</p>
+            <p>{activeJobCount} of {EMPLOYER_PLANS[plan].activeJobLimit} active job slots used.{totalJobPostLimit !== null ? ` ${jobPostsCreated} of ${totalJobPostLimit} lifetime job posts used.` : ""}</p>
             <Link className="button button-outline" href="/dashboard/plan">View package options</Link>
           </section>}
           {section === "candidates" &&
@@ -1088,12 +1095,12 @@ function EmployerDashboard({
           {section === "plan" &&
           <section className="dashboard-card" id="employer-plan">
             <p className="section-kicker">HIRING PACKAGES</p><h2>{EMPLOYER_PLANS[plan].name} package</h2>
-            <p>{activeJobCount} of {EMPLOYER_PLANS[plan].activeJobLimit} active job slots used.{planExpiresAt ? ` Expires ${formatDate(planExpiresAt)}.` : ""}</p>
+            <p>{activeJobCount} of {EMPLOYER_PLANS[plan].activeJobLimit} active job slots used.{totalJobPostLimit !== null ? ` ${jobPostsCreated} of ${totalJobPostLimit} lifetime job posts used.` : ""}{planExpiresAt ? ` Expires ${formatDate(planExpiresAt)}.` : ""}</p>
             {EMPLOYER_PLANS[plan].featuredListings && <p className="verification-state"><FeaturedBadge /> Active job listings are highlighted in search until your Growth package expires.</p>}
             {EMPLOYER_PLANS[plan].analyticsDashboard && <p className="verification-state">Growth also includes a 30-day analytics dashboard for job views, apply clicks, and applications.</p>}
             <div className="dashboard-list">{(Object.keys(EMPLOYER_PLANS) as EmployerPlanKey[]).map((key) => (
               <article className="activity-row" key={key}>
-                <div><strong>{EMPLOYER_PLANS[key].name}</strong><p>{EMPLOYER_PLANS[key].price === 0 ? "Free" : `৳${EMPLOYER_PLANS[key].price.toLocaleString("en-BD")} / month`} · {EMPLOYER_PLANS[key].activeJobLimit} active jobs{EMPLOYER_PLANS[key].featuredListings ? " · featured listing placement" : ""}{EMPLOYER_PLANS[key].analyticsDashboard ? " · 30-day job analytics" : ""}</p></div>
+                <div><strong>{EMPLOYER_PLANS[key].name}</strong><p>{EMPLOYER_PLANS[key].price === 0 ? "Free" : `৳${EMPLOYER_PLANS[key].price.toLocaleString("en-BD")} / month`} · {EMPLOYER_PLANS[key].activeJobLimit} active job{EMPLOYER_PLANS[key].activeJobLimit === 1 ? "" : "s"}{EMPLOYER_PLANS[key].totalJobPostLimit !== null ? ` · ${EMPLOYER_PLANS[key].totalJobPostLimit} lifetime posts` : ""} · up to 1 month per job{EMPLOYER_PLANS[key].featuredListings ? " · featured listing placement" : ""}{EMPLOYER_PLANS[key].analyticsDashboard ? " · 30-day job analytics" : ""}</p></div>
                 <button className="subtle-button" disabled={plan === key || (key !== "FREE" && !paymentConfigured)} onClick={() => changePlan(key)} type="button">{plan === key ? "Current" : key === "FREE" ? "Downgrade" : paymentConfigured ? "Pay with bKash" : "Configure bKash"}</button>
               </article>
             ))}</div>

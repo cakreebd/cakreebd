@@ -173,12 +173,22 @@ export async function POST(request: Request) {
   }
   const packageDetails = EMPLOYER_PLANS[effectivePlan];
   const createdAt = new Date();
-  const job = await prisma.$transaction(async (transaction) => {
-    const activeJobs = await transaction.job.count({
-      where: { employerId: user.id, status: "ACTIVE" },
-    });
-    if (activeJobs >= packageDetails.activeJobLimit) return null;
-    return transaction.job.create({
+  const result = await prisma.$transaction(async (transaction) => {
+    const [activeJobs, totalJobs] = await Promise.all([
+      transaction.job.count({ where: { employerId: user.id, status: "ACTIVE" } }),
+      transaction.job.count({ where: { employerId: user.id } }),
+    ]);
+    const jobPostsCreated = Math.max(plan.jobPostsCreated ?? 0, totalJobs);
+    if (activeJobs >= packageDetails.activeJobLimit) {
+      return { limitReached: "ACTIVE_JOB_LIMIT" as const };
+    }
+    if (
+      packageDetails.totalJobPostLimit !== null &&
+      jobPostsCreated >= packageDetails.totalJobPostLimit
+    ) {
+      return { limitReached: "TOTAL_JOB_POST_LIMIT" as const };
+    }
+    const job = await transaction.job.create({
       data: {
         ...jobData,
         salaryMin: salaryNegotiable ? null : jobData.salaryMin,
@@ -192,12 +202,20 @@ export async function POST(request: Request) {
         deadlineAt: addCalendarMonth(createdAt),
       },
     });
+    await transaction.employerPlan.update({
+      where: { userId: user.id },
+      data: { jobPostsCreated: jobPostsCreated + 1 },
+    });
+    return { job };
   });
-  if (!job) {
+  if ("limitReached" in result) {
+    const isPostLimit = result.limitReached === "TOTAL_JOB_POST_LIMIT";
     return NextResponse.json({
-      error: `Your ${packageDetails.name} package allows ${packageDetails.activeJobLimit} active job${packageDetails.activeJobLimit === 1 ? "" : "s"}. Choose a larger package to post more.`,
-      code: "ACTIVE_JOB_LIMIT",
+      error: isPostLimit
+        ? `Your Free package includes ${packageDetails.totalJobPostLimit} total job posts. Choose a paid package to post more.`
+        : `Your ${packageDetails.name} package allows ${packageDetails.activeJobLimit} active job${packageDetails.activeJobLimit === 1 ? "" : "s"}. Close an active job before posting another.`,
+      code: result.limitReached,
     }, { status: 409 });
   }
-  return NextResponse.json({ job: toPublicJob(job) }, { status: 201 });
+  return NextResponse.json({ job: toPublicJob(result.job) }, { status: 201 });
 }

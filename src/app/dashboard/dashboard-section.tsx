@@ -322,6 +322,7 @@ async function DashboardContent({ section }: { section: string }) {
         }}
         jobs={jobs}
         plan={effectiveEmployerPlan}
+        jobPostsCreated={Math.max(employerPlan.jobPostsCreated ?? 0, profile.jobs.length)}
         analytics={analytics}
         paymentConfigured={isBkashConfigured()}
         planExpiresAt={planExpiresAt?.toISOString() ?? null}
