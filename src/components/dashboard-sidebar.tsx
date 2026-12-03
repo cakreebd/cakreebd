@@ -30,7 +30,8 @@ const navigation = {
     { href: "/admin/verifications", label: "Verifications", section: "verifications" },
     { href: "/admin/reviews", label: "Company reviews", section: "reviews" },
     { href: "/admin/jobs", label: "Job listings", section: "jobs" },
-    { href: "/admin/users", label: "Accounts", section: "users" },
+    { href: "/admin/employers", label: "Employers", section: "employers" },
+    { href: "/admin/users", label: "Job seekers", section: "users" },
   ],
 } satisfies Record<DashboardRole, { href: string; label: string; section: string }[]>;
 

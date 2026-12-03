@@ -16,6 +16,6 @@ async function AdminContent({ section }: { section: string }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "ADMIN") redirect("/dashboard");
-  if (!["overview", "verifications", "reviews", "jobs", "users"].includes(section)) redirect("/admin");
+  if (!["overview", "verifications", "reviews", "jobs", "employers", "users"].includes(section)) redirect("/admin");
   return <><SiteHeader user={user} /><AdminDashboard section={section} /></>;
 }

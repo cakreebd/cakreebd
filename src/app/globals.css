@@ -3294,6 +3294,118 @@ textarea:focus-visible {
   align-items: center;
 }
 
+.admin-shell .dashboard-quick-links {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.admin-market-pulse {
+  margin: 0 0 17px;
+  padding: 21px 24px;
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(230, 239, 209, 0.62), transparent 44%),
+    linear-gradient(120deg, #f8faf5, #fffdfa);
+  border: 1px solid #e6ecdf;
+  border-radius: 12px;
+}
+
+.admin-market-pulse-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-market-pulse-heading h2 {
+  margin: 4px 0 0;
+  color: #293d31;
+  font-size: 19px;
+}
+
+.admin-market-pulse-heading > span {
+  padding: 6px 10px;
+  color: #49624f;
+  background: #edf3e8;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-market-track {
+  display: flex;
+  overflow: hidden;
+  height: 12px;
+  margin: 20px 0 12px;
+  background: #e8ede8;
+  border-radius: 999px;
+}
+
+.admin-market-track span {
+  min-width: 0;
+  transition: width 250ms ease;
+}
+
+.admin-market-employers {
+  background: linear-gradient(90deg, #2d754f, #77a76c);
+}
+
+.admin-market-seekers {
+  background: linear-gradient(90deg, #e1ad54, #f0d99f);
+}
+
+.admin-market-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  color: #68746b;
+  font-size: 12px;
+}
+
+.admin-market-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.admin-market-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.admin-market-dot-employers {
+  background: #43845b;
+}
+
+.admin-market-dot-seekers {
+  background: #e3b65e;
+}
+
+.admin-search {
+  display: grid;
+  gap: 7px;
+  max-width: 440px;
+  margin: 0 0 17px;
+  color: #58675d;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-search input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  color: #293d31;
+  background: #fff;
+  border: 1px solid #dfe7df;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.admin-directory-more {
+  margin: 15px 0 0;
+}
+
 .verified-badge {
   display: inline-flex;
   align-items: center;

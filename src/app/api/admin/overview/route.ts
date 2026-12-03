@@ -14,16 +14,39 @@ export async function GET(request: Request) {
   }
   await expireJobs();
 
-  const [users, jobs, reviews, verifications, counts] = await Promise.all([
+  const employerId = new URL(request.url).searchParams.get("employerId");
+  const [employers, jobSeekers, jobs, reviews, verifications, counts] = await Promise.all([
     prisma.user.findMany({
-      select: { id: true, name: true, email: true, role: true, isActive: true, createdAt: true },
+      where: { role: "EMPLOYER" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        companyName: true,
+        createdAt: true,
+        _count: { select: { jobs: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    }),
+    prisma.user.findMany({
+      where: { role: "JOB_SEEKER" },
+      select: { id: true, name: true, email: true, createdAt: true },
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
     prisma.job.findMany({
-      select: { id: true, title: true, companyName: true, status: true, createdAt: true, employer: { select: { email: true } } },
+      where: employerId ? { employerId } : undefined,
+      select: {
+        id: true,
+        title: true,
+        companyName: true,
+        status: true,
+        createdAt: true,
+        employer: { select: { id: true, email: true } },
+      },
       orderBy: { createdAt: "desc" },
-      take: 100,
+      take: employerId ? 500 : 100,
     }),
     prisma.companyReview.findMany({
       where: { status: "PENDING" },
@@ -60,18 +83,28 @@ export async function GET(request: Request) {
       take: 100,
     }),
     Promise.all([
-      prisma.user.count(),
+      prisma.user.count({ where: { role: "EMPLOYER" } }),
+      prisma.user.count({ where: { role: "JOB_SEEKER" } }),
       prisma.job.count(),
+      prisma.job.count({ where: { status: "ACTIVE" } }),
       prisma.companyReview.count({ where: { status: "PENDING" } }),
       prisma.companyVerification.count({ where: { status: "PENDING" } }),
     ]),
   ]);
 
   return NextResponse.json({
-    users,
+    employers,
+    jobSeekers,
     jobs,
     pendingReviews: reviews,
     pendingVerifications: verifications,
-    counts: { users: counts[0], jobs: counts[1], pendingReviews: counts[2], pendingVerifications: counts[3] },
+    counts: {
+      employers: counts[0],
+      jobSeekers: counts[1],
+      jobs: counts[2],
+      activeJobs: counts[3],
+      pendingReviews: counts[4],
+      pendingVerifications: counts[5],
+    },
   });
 }
