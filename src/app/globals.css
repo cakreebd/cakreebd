@@ -3848,6 +3848,56 @@ textarea:focus-visible {
   line-height: 1.6;
 }
 
+.salary-calculator-card .dashboard-card-heading {
+  margin-bottom: 10px;
+}
+
+.salary-calculator-intro {
+  margin: 0 0 13px;
+  color: #758178;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.salary-calculator-card .dashboard-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 13px;
+}
+
+.salary-benchmark {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  background: #f3f8f3;
+  border: 1px solid #e3ece3;
+  border-radius: 8px;
+}
+
+.salary-benchmark > span,
+.salary-benchmark small {
+  color: #758178;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.salary-benchmark strong {
+  color: #286544;
+  font-size: 18px;
+}
+
+.salary-benchmark p,
+.salary-benchmark-empty {
+  margin: 0;
+  color: #506056;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.salary-benchmark-empty {
+  color: #758178;
+}
+
 .employer-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -102,6 +102,8 @@ type RecommendedJob = {
   company: string;
   location: string;
   salary: string;
+  salaryMin: number | null;
+  salaryMax: number | null;
   employment: string;
   category: string;
   posted: string;
@@ -175,6 +177,15 @@ type Props =
       notifications: DashboardNotification[];
     };
 
+function median(values: number[]) {
+  const sorted = [...values].sort((first, second) => first - second);
+  const lower = sorted[Math.floor((sorted.length - 1) / 2)];
+  const upper = sorted[Math.floor(sorted.length / 2)];
+  return lower === undefined || upper === undefined
+    ? null
+    : Math.round((lower + upper) / 2);
+}
+
 export default function DashboardClient(props: Props) {
   if (props.mode === "JOB_SEEKER") {
     return <CandidateDashboard section={props.section} profile={props.profile} recommendedJobs={props.recommendedJobs} initialApplications={props.applications} initialSavedJobs={props.savedJobs} notifications={props.notifications} />;
@@ -226,6 +237,8 @@ function CandidateDashboard({
   const [emailNotifications, setEmailNotifications] = useState(profile.emailNotifications);
   const [cvName, setCvName] = useState(profile.cvFileName);
   const [alerts, setAlerts] = useState<JobAlert[]>([]);
+  const [salaryCategory, setSalaryCategory] = useState("ALL");
+  const [salaryExpectation, setSalaryExpectation] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -257,6 +270,44 @@ function CandidateDashboard({
       !savedJobs.some((savedJob) => savedJob.job.id === recommendation.job.id))
     .sort((first, second) => second.score - first.score)
     .slice(0, 4);
+  const salaryCategories = [...new Set(recommendedJobs.map((job) => job.category))]
+    .filter(Boolean)
+    .sort((first, second) => first.localeCompare(second));
+  const salaryJobs = recommendedJobs.flatMap((job) => {
+    if (
+      job.demo ||
+      (salaryCategory !== "ALL" && job.category !== salaryCategory) ||
+      job.salaryMin === null ||
+      job.salaryMax === null ||
+      !Number.isFinite(job.salaryMin) ||
+      !Number.isFinite(job.salaryMax) ||
+      job.salaryMin <= 0 ||
+      job.salaryMax < job.salaryMin
+    ) {
+      return [];
+    }
+
+    return [{ minimum: job.salaryMin, maximum: job.salaryMax }];
+  });
+  const salaryReference = salaryJobs.length
+    ? {
+        minimum: median(salaryJobs.map((job) => job.minimum)),
+        maximum: median(salaryJobs.map((job) => job.maximum)),
+      }
+    : null;
+  const salaryTarget = salaryExpectation ? Number(salaryExpectation) : null;
+  const salaryAssessment = salaryReference &&
+    salaryReference.minimum !== null &&
+    salaryReference.maximum !== null &&
+    salaryTarget !== null &&
+    Number.isFinite(salaryTarget) &&
+    salaryTarget > 0
+    ? salaryTarget < salaryReference.minimum
+      ? "below"
+      : salaryTarget > salaryReference.maximum
+        ? "above"
+        : "within"
+    : null;
 
   useEffect(() => {
     fetch("/api/job-alerts")
@@ -603,6 +654,26 @@ function CandidateDashboard({
         </div>
 
         <aside className="dashboard-side-column">
+          {section === "overview" &&
+          <section aria-labelledby="salary-calculator-title" className="dashboard-card salary-calculator-card">
+            <div className="dashboard-card-heading"><div><p className="section-kicker">CAREER PLANNING</p><h2 id="salary-calculator-title">Salary expectation</h2></div></div>
+            <p className="salary-calculator-intro">Compare your monthly target with salary ranges on current recommended jobs.</p>
+            <div className="dashboard-form">
+              <label>Job category<select onChange={(event) => setSalaryCategory(event.target.value)} value={salaryCategory}><option value="ALL">All recommended roles</option>{salaryCategories.map((category) => <option key={category}>{category}</option>)}</select></label>
+              <label>Target monthly salary (BDT)<input inputMode="numeric" min="1" onChange={(event) => setSalaryExpectation(event.target.value)} placeholder="e.g. 50000" step="1000" type="number" value={salaryExpectation} /></label>
+            </div>
+            {salaryReference && salaryReference.minimum !== null && salaryReference.maximum !== null
+              ? <div className="salary-benchmark">
+                  <span>Typical listed range · {salaryJobs.length} {salaryJobs.length === 1 ? "job" : "jobs"}</span>
+                  <strong>৳{salaryReference.minimum.toLocaleString("en-BD")} – ৳{salaryReference.maximum.toLocaleString("en-BD")}</strong>
+                  {salaryAssessment === "below" && <p>Your target is below the listed range. Consider your experience and the role requirements when setting expectations.</p>}
+                  {salaryAssessment === "within" && <p>Your target is within the listed range.</p>}
+                  {salaryAssessment === "above" && <p>Your target is above the listed range. Be ready to explain the experience and skills that support it.</p>}
+                  {!salaryAssessment && <p>Enter a target salary to compare it with these listings.</p>}
+                  <small>Based on employer-posted ranges in your recommendations, not a guaranteed market rate.</small>
+                </div>
+              : <p className="salary-benchmark-empty">No recommended jobs in this category currently include a complete salary range.</p>}
+          </section>}
           {section === "cv" &&
           <section className="dashboard-card">
             <p className="section-kicker">CAREER TOOLS</p><h2>Build your resume</h2>
