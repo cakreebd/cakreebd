@@ -10,6 +10,7 @@ import DemoBadge from "@/components/demo-badge";
 import JobViewTracker from "@/components/job-analytics-tracker";
 import { getCurrentUser } from "@/lib/auth";
 import { formatSalary, isValidJobId, parseTags, postedLabel } from "@/lib/jobs";
+import { hasFormattedJobPostDetails } from "@/lib/job-post-details";
 import { prisma } from "@/lib/prisma";
 import { isDemoCompany } from "@/lib/demo-content";
 
@@ -47,6 +48,7 @@ async function JobDetailContent({ params }: PageProps) {
   if (!job) notFound();
 
   const tags = parseTags(job.tags);
+  const hasFormattedDetails = hasFormattedJobPostDetails(job.description);
   const isDemo = isDemoCompany(job.companyName);
   const applied = Array.isArray(job.applications) && job.applications.length > 0;
   const saved = Array.isArray(job.savedBy) && job.savedBy.length > 0;
@@ -142,22 +144,29 @@ async function JobDetailContent({ params }: PageProps) {
               <p className="detail-salary">{formatSalary(job.salaryMin, job.salaryMax)}</p>
               <small>Salary details are provided by the employer.</small>
             </div>
-            <section aria-labelledby="job-description-heading" className="detail-section">
-              <h2 id="job-description-heading">About the role</h2>
-              <p>{job.description}</p>
-            </section>
-            <section aria-labelledby="job-requirements-heading" className="detail-section">
-              <h2 id="job-requirements-heading">What you’ll bring</h2>
-              <p>{job.requirements}</p>
-            </section>
-            {job.benefits && <section aria-labelledby="job-benefits-heading" className="detail-section">
-              <h2 id="job-benefits-heading">Benefits</h2>
-              <p>{job.benefits}</p>
-            </section>}
-            {tags.length > 0 && <section aria-labelledby="job-skills-heading" className="detail-section job-skills-section">
-              <h2 id="job-skills-heading">Skills and qualifications</h2>
-              <div className="dialog-tags">{tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
-            </section>}
+            {hasFormattedDetails
+              ? <section aria-labelledby="job-description-heading" className="detail-section">
+                <h2 id="job-description-heading">Job details</h2>
+                <p>{job.description}</p>
+              </section>
+              : <>
+                <section aria-labelledby="job-description-heading" className="detail-section">
+                  <h2 id="job-description-heading">About the role</h2>
+                  <p>{job.description}</p>
+                </section>
+                <section aria-labelledby="job-requirements-heading" className="detail-section">
+                  <h2 id="job-requirements-heading">What you’ll bring</h2>
+                  <p>{job.requirements}</p>
+                </section>
+                {job.benefits && <section aria-labelledby="job-benefits-heading" className="detail-section">
+                  <h2 id="job-benefits-heading">Benefits</h2>
+                  <p>{job.benefits}</p>
+                </section>}
+                {tags.length > 0 && <section aria-labelledby="job-skills-heading" className="detail-section job-skills-section">
+                  <h2 id="job-skills-heading">Skills and qualifications</h2>
+                  <div className="dialog-tags">{tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
+                </section>}
+              </>}
           </article>
         </div>
         <aside aria-label="Apply and learn more" className="detail-sidebar job-detail-sidebar">

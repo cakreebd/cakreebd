@@ -11,6 +11,7 @@ import DashboardSidebar from "@/components/dashboard-sidebar";
 import ProfileAvatar from "@/components/profile-avatar";
 import ProfilePictureEditor from "@/components/profile-picture-editor";
 import type { EmployerJobAnalytics } from "@/lib/employer-analytics";
+import { JOB_POST_DETAILS_TEMPLATE } from "@/lib/job-post-details";
 
 type BasicJob = {
   id: string;
@@ -726,7 +727,6 @@ function EmployerDashboard({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [salaryNegotiable, setSalaryNegotiable] = useState(false);
   const [companyName, setCompanyName] = useState(profile.companyName ?? "");
   const [companyBio, setCompanyBio] = useState(profile.companyBio ?? "");
   const [website, setWebsite] = useState(profile.website ?? "");
@@ -820,18 +820,7 @@ function EmployerDashboard({
     const payload = {
       title: form.get("title"),
       category: form.get("category"),
-      location: form.get("location"),
-      employmentType: form.get("employmentType"),
-      workMode: form.get("workMode"),
-      experienceLevel: form.get("experienceLevel") || null,
-      educationRequirement: form.get("educationRequirement") || null,
-      salaryNegotiable: form.get("salaryNegotiable") === "on",
-      salaryMin: form.get("salaryNegotiable") === "on" ? null : numberOrNull(form.get("salaryMin")),
-      salaryMax: form.get("salaryNegotiable") === "on" ? null : numberOrNull(form.get("salaryMax")),
-      description: form.get("description"),
-      requirements: form.get("requirements"),
-      benefits: form.get("benefits") || null,
-      tags: String(form.get("tags") ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
+      details: form.get("details"),
     };
     try {
       const response = await fetch("/api/jobs", {
@@ -847,7 +836,6 @@ function EmployerDashboard({
       setJobs((current) => [{ ...result.job!, applications: [] }, ...current]);
       setJobPostsCreated((current) => current + 1);
       formElement.reset();
-      setSalaryNegotiable(false);
       setMessage("Your job is live and accepting applications.");
     } catch {
       setError("Could not reach the server. Please try again.");
@@ -1085,23 +1073,10 @@ function EmployerDashboard({
             </section>)}
           {section === "post-job" &&
           <section className="dashboard-card" id="employer-post-job">
-            <div className="dashboard-card-heading"><div><p className="section-kicker">CREATE AN OPPORTUNITY</p><h2>Post a job</h2></div></div>
             <form className="dashboard-form" onSubmit={createJob}>
               <label className="full-width">Job title<input maxLength={140} minLength={3} name="title" placeholder="e.g. Senior Product Designer" required /></label>
               <label>Category<select defaultValue="Technology" name="category">{["Technology", "Marketing", "Sales", "Design", "Finance", "Customer service", "Operations", "Education", "Healthcare", "Other"].map((item) => <option key={item}>{item}</option>)}</select></label>
-              <label>Location<input maxLength={100} name="location" placeholder="Dhaka or Remote" required /></label>
-              <label>Employment type<select name="employmentType">{["Full-time", "Part-time", "Contract", "Internship", "Temporary"].map((item) => <option key={item}>{item}</option>)}</select></label>
-              <label>Work arrangement<select name="workMode">{["On-site", "Hybrid", "Remote"].map((item) => <option key={item}>{item}</option>)}</select></label>
-              <label>Experience level<select defaultValue="" name="experienceLevel"><option value="">Not specified</option>{["Entry level", "1-2 years", "3-5 years", "6-10 years", "10+ years"].map((item) => <option key={item}>{item}</option>)}</select></label>
-              <label>Education requirement<select defaultValue="" name="educationRequirement"><option value="">Not specified</option>{["Secondary", "Diploma", "Bachelor's", "Master's", "Doctorate"].map((item) => <option key={item}>{item}</option>)}</select></label>
-              <label>Minimum salary (BDT / month)<input disabled={salaryNegotiable} min="0" name="salaryMin" placeholder="e.g. 50000" type="number" /></label>
-              <label>Maximum salary (BDT / month)<input disabled={salaryNegotiable} min="0" name="salaryMax" placeholder="e.g. 80000" type="number" /></label>
-              <label className="full-width"><span>Salary option</span><span className="visibility-option"><input checked={salaryNegotiable} className="visibility-checkbox" name="salaryNegotiable" onChange={(event) => setSalaryNegotiable(event.target.checked)} type="checkbox" /><span>Salary is negotiable</span></span></label>
-              <p className="label-hint full-width">Enter monthly amounts in Bangladeshi taka (৳), or select “Salary is negotiable”.</p>
-              <label className="full-width">Role description<textarea minLength={30} name="description" placeholder="Describe the role and what success looks like." required rows={5} /></label>
-              <label className="full-width">Requirements<textarea minLength={10} name="requirements" placeholder="What experience and skills are you looking for?" required rows={4} /></label>
-              <label className="full-width">Benefits <span className="label-hint">Optional</span><textarea name="benefits" placeholder="Benefits, leave, learning, and other perks." rows={3} /></label>
-              <label className="full-width">Skills and tags <span className="label-hint">Separate with commas</span><input name="tags" placeholder="React, Figma, 3+ years" /></label>
+              <label className="full-width">Job post details <span className="label-hint">Complete each section in order. The deadline cannot be more than one month from posting.</span><textarea maxLength={10000} minLength={30} name="details" required rows={24} defaultValue={JOB_POST_DETAILS_TEMPLATE} /></label>
               <p className="label-hint">Package usage: {activeJobCount} / {EMPLOYER_PLANS[plan].activeJobLimit} active jobs{totalJobPostLimit !== null ? ` · ${jobPostsCreated} / ${totalJobPostLimit} lifetime posts` : ""}</p>
               <button className="button button-primary" disabled={busy || activeJobCount >= EMPLOYER_PLANS[plan].activeJobLimit || totalJobPostLimitReached} type="submit">{activeJobCount >= EMPLOYER_PLANS[plan].activeJobLimit ? "Active-job limit reached" : totalJobPostLimitReached ? "Free post limit reached" : busy ? "Publishing..." : "Publish job"}</button>
             </form>
@@ -1309,13 +1284,6 @@ function NotificationPanel({ notifications }: { notifications: DashboardNotifica
       ))}</div> : <div className="dashboard-empty"><p>You’re all caught up. New application and interview updates will appear here.</p></div>}
     </section>
   );
-}
-
-function numberOrNull(value: FormDataEntryValue | null) {
-  const text = String(value ?? "").trim();
-  if (!text) return null;
-  const number = Number(text);
-  return Number.isFinite(number) ? Math.floor(number) : null;
 }
 
 function statusLabel(status: string) {

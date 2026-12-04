@@ -11,23 +11,13 @@ import { dateDaysAgo, findJobsBySalaryAscending, toPublicJob } from "@/lib/jobs"
 import { expireJobs } from "@/lib/featured-jobs";
 import { addCalendarMonth } from "@/lib/job-deadline";
 import { EMPLOYER_PLANS, isEmployerPlan, type EmployerPlanKey } from "@/lib/employer-plans";
+import { parseJobPostDetails } from "@/lib/job-post-details";
 import { prisma } from "@/lib/prisma";
 
 const createJobSchema = z.object({
   title: z.string().trim().min(3).max(140),
   category: z.string().trim().min(2).max(80),
-  location: z.string().trim().min(2).max(100),
-  employmentType: z.enum(["Full-time", "Part-time", "Contract", "Internship", "Temporary"]),
-  workMode: z.enum(["On-site", "Hybrid", "Remote"]),
-  experienceLevel: z.enum(["Entry level", "1-2 years", "3-5 years", "6-10 years", "10+ years"]).nullable().optional(),
-  educationRequirement: z.enum(["Secondary", "Diploma", "Bachelor's", "Master's", "Doctorate"]).nullable().optional(),
-  salaryNegotiable: z.boolean().default(false),
-  salaryMin: z.number().int().nonnegative().nullable(),
-  salaryMax: z.number().int().positive().nullable(),
-  description: z.string().trim().min(30).max(10000),
-  requirements: z.string().trim().min(10).max(5000),
-  benefits: z.string().trim().max(3000).nullable().optional(),
-  tags: z.array(z.string().trim().min(1).max(40)).max(12),
+  details: z.string().trim().min(30).max(10000),
 });
 
 export async function GET(request: Request) {
@@ -145,16 +135,42 @@ export async function POST(request: Request) {
   if (body.response) return body.response;
   const parsed = createJobSchema.safeParse(body.data);
   if (!parsed.success) {
-    return badRequest("Check the required fields, salary range, and description lengths.");
+    return badRequest("Check the job title, category, and job details.");
   }
-  if (!parsed.data.salaryNegotiable &&
-    parsed.data.salaryMin !== null &&
-    parsed.data.salaryMax !== null &&
-    parsed.data.salaryMin > parsed.data.salaryMax
-  ) {
-    return badRequest("The minimum salary cannot be higher than the maximum salary.");
+  const parsedDetails = parseJobPostDetails(parsed.data.details);
+  if (parsedDetails.errors.length > 0) {
+    return badRequest(parsedDetails.errors.join(" "));
   }
-  const { salaryNegotiable, ...jobData } = parsed.data;
+  if (!parsedDetails.employmentType || !parsedDetails.workMode) {
+    return badRequest("Choose a supported Workplace and Employment Status.");
+  }
+  const { deadlineDate, salaryNegotiable } = parsedDetails;
+  const jobData = {
+    title: parsed.data.title,
+    category: parsed.data.category,
+    description: parsedDetails.description,
+    requirements: parsedDetails.requirements,
+    benefits: parsedDetails.benefits,
+    tags: parsedDetails.tags,
+    location: parsedDetails.location,
+    employmentType: parsedDetails.employmentType,
+    workMode: parsedDetails.workMode,
+    experienceLevel: parsedDetails.experienceLevel,
+    educationRequirement: parsedDetails.educationRequirement,
+    salaryMin: parsedDetails.salaryMin,
+    salaryMax: parsedDetails.salaryMax,
+  };
+  const createdAt = new Date();
+  let deadlineAt = addCalendarMonth(createdAt);
+  if (deadlineDate) {
+    const deadlineCap = addCalendarMonth(createdAt);
+    const maximumDate = deadlineCap.toISOString().slice(0, 10);
+    if (deadlineDate <= createdAt.toISOString().slice(0, 10) || deadlineDate > maximumDate) {
+      return badRequest("Choose a deadline after today and no later than one month from posting.");
+    }
+    deadlineAt = new Date(`${deadlineDate}T23:59:59.999Z`);
+    if (deadlineAt > deadlineCap) deadlineAt = deadlineCap;
+  }
 
   const employer = await prisma.user.findUnique({
     where: { id: user.id },
@@ -183,7 +199,6 @@ export async function POST(request: Request) {
     });
   }
   const packageDetails = EMPLOYER_PLANS[effectivePlan];
-  const createdAt = new Date();
   const result = await prisma.$transaction(async (transaction) => {
     const [activeJobs, totalJobs] = await Promise.all([
       transaction.job.count({ where: { employerId: user.id, status: "ACTIVE" } }),
@@ -212,7 +227,7 @@ export async function POST(request: Request) {
         educationRequirement: jobData.educationRequirement || null,
         featuredUntil: effectivePlan === "GROWTH" ? plan.expiresAt : null,
         createdAt,
-        deadlineAt: addCalendarMonth(createdAt),
+        deadlineAt,
       },
     });
     await transaction.employerPlan.update({
