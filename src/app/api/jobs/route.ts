@@ -19,6 +19,8 @@ const createJobSchema = z.object({
   location: z.string().trim().min(2).max(100),
   employmentType: z.enum(["Full-time", "Part-time", "Contract", "Internship", "Temporary"]),
   workMode: z.enum(["On-site", "Hybrid", "Remote"]),
+  experienceLevel: z.enum(["Entry level", "1-2 years", "3-5 years", "6-10 years", "10+ years"]).nullable().optional(),
+  educationRequirement: z.enum(["Secondary", "Diploma", "Bachelor's", "Master's", "Doctorate"]).nullable().optional(),
   salaryNegotiable: z.boolean().default(false),
   salaryMin: z.number().int().nonnegative().nullable(),
   salaryMax: z.number().int().positive().nullable(),
@@ -36,6 +38,12 @@ export async function GET(request: Request) {
   const category = (params.get("category") ?? "").trim().slice(0, 80);
   const employmentType = params.get("employmentType");
   const workMode = params.get("workMode");
+  const experienceLevel = params.get("experienceLevel");
+  const educationRequirement = params.get("educationRequirement");
+  const deadlineWithinValue = Number(params.get("deadlineWithin"));
+  const deadlineWithin = [7, 14, 30].includes(deadlineWithinValue) ? deadlineWithinValue : undefined;
+  const deadlineAfter = deadlineWithin ? new Date() : undefined;
+  const deadlineBefore = deadlineWithin ? new Date(Date.now() + deadlineWithin * 24 * 60 * 60 * 1000) : undefined;
   const minSalaryValue = Number(params.get("minSalary"));
   const minSalary = Number.isFinite(minSalaryValue) && minSalaryValue > 0
     ? Math.floor(minSalaryValue)
@@ -83,6 +91,9 @@ export async function GET(request: Request) {
     ...(category ? { category } : {}),
     ...(employmentType ? { employmentType } : {}),
     ...(workMode ? { workMode } : {}),
+    ...(experienceLevel ? { experienceLevel } : {}),
+    ...(educationRequirement ? { educationRequirement } : {}),
+    ...(deadlineAfter && deadlineBefore ? { deadlineAt: { gte: deadlineAfter, lte: deadlineBefore } } : {}),
     ...(minSalary ? { salaryMax: { gte: minSalary } } : {}),
     ...(maxSalary ? { salaryMin: { lte: maxSalary } } : {}),
     ...(postedAfter ? { createdAt: { gte: postedAfter } } : {}),
@@ -197,6 +208,8 @@ export async function POST(request: Request) {
         employerId: user.id,
         companyName,
         benefits: jobData.benefits || null,
+        experienceLevel: jobData.experienceLevel || null,
+        educationRequirement: jobData.educationRequirement || null,
         featuredUntil: effectivePlan === "GROWTH" ? plan.expiresAt : null,
         createdAt,
         deadlineAt: addCalendarMonth(createdAt),

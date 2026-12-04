@@ -146,6 +146,7 @@ async function DashboardContent({ section }: { section: string }) {
             id: item.id,
             status: item.status,
             createdAt: item.createdAt.toISOString(),
+            cvViewedAt: item.cvViewedAt?.toISOString() ?? null,
             job: {
               id: item.job.id,
               title: item.job.title,

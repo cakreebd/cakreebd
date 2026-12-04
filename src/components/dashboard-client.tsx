@@ -87,6 +87,7 @@ type CandidateApplication = {
   id: string;
   status: string;
   createdAt: string;
+  cvViewedAt: string | null;
   job: BasicJob;
   interviews: CandidateInterview[];
   review: { id: string; status: string } | null;
@@ -560,6 +561,13 @@ function CandidateDashboard({
                   {application.review && <p className="label-hint">Review status: {application.review.status.toLowerCase()}</p>}
                 </div>
                 <div className="activity-status"><span className={`status-pill status-${application.status.toLowerCase()}`}>{statusLabel(application.status)}</span><small>{formatDate(application.createdAt)}</small></div>
+                <ol aria-label="Application progress" className="application-progress">
+                  <li className="application-progress-complete"><span>Submitted</span></li>
+                  <li className={application.cvViewedAt ? "application-progress-complete" : ""}><span>{application.cvViewedAt ? "CV viewed" : "Awaiting CV review"}</span></li>
+                  <li className={["SHORTLISTED", "HIRED"].includes(application.status) ? "application-progress-complete" : ""}><span>Shortlisted</span></li>
+                  <li className={application.interviews.some((interview) => interview.status === "SCHEDULED") ? "application-progress-complete" : ""}><span>Interview</span></li>
+                  <li className={["HIRED", "REJECTED"].includes(application.status) ? "application-progress-complete" : ""}><span>{application.status === "HIRED" ? "Selected" : application.status === "REJECTED" ? "Rejected" : "Decision"}</span></li>
+                </ol>
               </article>
             ))}</div> : <div className="dashboard-empty"><p>No applications in this view yet.</p><button className="subtle-button" onClick={() => setApplicationFilter("ALL")} type="button">Show all applications</button></div> : <div className="dashboard-empty"><p>You haven’t applied for a role yet.</p><Link className="text-link" href="/jobs">Explore open jobs →</Link></div>}
           </section>}
@@ -744,6 +752,8 @@ function EmployerDashboard({
       location: form.get("location"),
       employmentType: form.get("employmentType"),
       workMode: form.get("workMode"),
+      experienceLevel: form.get("experienceLevel") || null,
+      educationRequirement: form.get("educationRequirement") || null,
       salaryNegotiable: form.get("salaryNegotiable") === "on",
       salaryMin: form.get("salaryNegotiable") === "on" ? null : numberOrNull(form.get("salaryMin")),
       salaryMax: form.get("salaryNegotiable") === "on" ? null : numberOrNull(form.get("salaryMax")),
@@ -1011,6 +1021,8 @@ function EmployerDashboard({
               <label>Location<input maxLength={100} name="location" placeholder="Dhaka or Remote" required /></label>
               <label>Employment type<select name="employmentType">{["Full-time", "Part-time", "Contract", "Internship", "Temporary"].map((item) => <option key={item}>{item}</option>)}</select></label>
               <label>Work arrangement<select name="workMode">{["On-site", "Hybrid", "Remote"].map((item) => <option key={item}>{item}</option>)}</select></label>
+              <label>Experience level<select defaultValue="" name="experienceLevel"><option value="">Not specified</option>{["Entry level", "1-2 years", "3-5 years", "6-10 years", "10+ years"].map((item) => <option key={item}>{item}</option>)}</select></label>
+              <label>Education requirement<select defaultValue="" name="educationRequirement"><option value="">Not specified</option>{["Secondary", "Diploma", "Bachelor's", "Master's", "Doctorate"].map((item) => <option key={item}>{item}</option>)}</select></label>
               <label>Minimum salary (BDT / month)<input disabled={salaryNegotiable} min="0" name="salaryMin" placeholder="e.g. 50000" type="number" /></label>
               <label>Maximum salary (BDT / month)<input disabled={salaryNegotiable} min="0" name="salaryMax" placeholder="e.g. 80000" type="number" /></label>
               <label className="full-width"><span>Salary option</span><span className="visibility-option"><input checked={salaryNegotiable} className="visibility-checkbox" name="salaryNegotiable" onChange={(event) => setSalaryNegotiable(event.target.checked)} type="checkbox" /><span>Salary is negotiable</span></span></label>

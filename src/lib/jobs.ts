@@ -132,6 +132,8 @@ export function toPublicJob(job: Job) {
     salaryMax: job.salaryMax,
     employment: job.employmentType,
     workMode: job.workMode,
+    experienceLevel: job.experienceLevel,
+    educationRequirement: job.educationRequirement,
     category: job.category,
     posted: postedLabel(job.createdAt),
     description: job.description,

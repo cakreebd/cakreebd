@@ -1,11 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Prisma } from "@prisma/client";
-import SaveJobButton from "@/components/save-job-button";
+import JobSearchResults, { type SearchResultJob } from "@/components/job-search-results";
 import SiteHeader from "@/components/site-header";
-import VerifiedBadge from "@/components/verified-badge";
-import FeaturedBadge from "@/components/featured-badge";
-import DemoBadge from "@/components/demo-badge";
 import { getCurrentUser } from "@/lib/auth";
 import { dateDaysAgo, findJobsBySalaryAscending, formatSalary, postedLabel } from "@/lib/jobs";
 import { isDemoCompany } from "@/lib/demo-content";
@@ -16,10 +13,12 @@ type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const categories = ["Technology", "Marketing", "Sales", "Design", "Finance", "Customer service"];
-const locations = ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Remote"];
+const categories = ["Technology", "Marketing", "Sales", "Design", "Finance", "Customer service", "Operations", "Education", "Healthcare", "Other"];
+const locations = ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh", "Remote"];
 const types = ["Full-time", "Part-time", "Contract", "Internship", "Temporary"];
 const workModes = ["On-site", "Hybrid", "Remote"];
+const experienceLevels = ["Entry level", "1-2 years", "3-5 years", "6-10 years", "10+ years"];
+const educationLevels = ["Secondary", "Diploma", "Bachelor's", "Master's", "Doctorate"];
 
 export default function JobsPage({ searchParams }: PageProps) {
   return <Suspense fallback={<main className="route-loading" aria-label="Loading job search" />}><JobsContent searchParams={searchParams} /></Suspense>;
@@ -37,6 +36,9 @@ async function JobsContent({ searchParams }: PageProps) {
   const category = get("category");
   const employmentType = get("employmentType");
   const workMode = get("workMode");
+  const experienceLevel = get("experienceLevel");
+  const educationRequirement = get("educationRequirement");
+  const deadlineWithin = ["7", "14", "30"].includes(get("deadlineWithin")) ? Number(get("deadlineWithin")) : undefined;
   const requestedSort = get("sort");
   const sort = ["salary-high", "salary-low"].includes(requestedSort)
     ? requestedSort
@@ -58,6 +60,9 @@ async function JobsContent({ searchParams }: PageProps) {
   const salaryRangeInvalid = minSalary !== undefined && maxSalary !== undefined && minSalary > maxSalary;
   const postedAfter = postedWithin
     ? dateDaysAgo(postedWithin)
+    : undefined;
+  const deadlineBefore = deadlineWithin
+    ? dateDaysAgo(-deadlineWithin)
     : undefined;
 
   const searchConditions: Prisma.JobWhereInput[] = [];
@@ -84,9 +89,17 @@ async function JobsContent({ searchParams }: PageProps) {
     ...(categories.includes(category) ? { category } : {}),
     ...(types.includes(employmentType) ? { employmentType } : {}),
     ...(workModes.includes(workMode) ? { workMode } : {}),
+    ...(experienceLevels.includes(experienceLevel) ? { experienceLevel } : {}),
+    ...(educationLevels.includes(educationRequirement) ? { educationRequirement } : {}),
     ...(minSalary ? { salaryMax: { gte: minSalary } } : {}),
     ...(maxSalary ? { salaryMin: { lte: maxSalary } } : {}),
     ...(postedAfter ? { createdAt: { gte: postedAfter } } : {}),
+    ...(deadlineBefore ? {
+      deadlineAt: {
+        gte: new Date(),
+        lte: deadlineBefore,
+      },
+    } : {}),
     ...(salaryRangeInvalid ? { id: { in: [] } } : {}),
   };
   const [jobs, total, saved] = await Promise.all([
@@ -133,11 +146,9 @@ async function JobsContent({ searchParams }: PageProps) {
           <label className="filter-search">Search jobs, skills, or companies
             <input defaultValue={q} name="q" placeholder="e.g. product designer" />
           </label>
-          <label>Location
-            <select defaultValue={location} name="location">
-              <option value="">All Bangladesh</option>
-              {locations.map((item) => <option key={item}>{item}</option>)}
-            </select>
+          <label>Location / district
+            <input autoComplete="address-level2" defaultValue={location} list="job-search-locations" maxLength={100} name="location" placeholder="Type a district or city" />
+            <datalist id="job-search-locations">{locations.map((item) => <option key={item} value={item} />)}</datalist>
           </label>
           <label>Category
             <select defaultValue={category} name="category">
@@ -157,6 +168,18 @@ async function JobsContent({ searchParams }: PageProps) {
               {workModes.map((item) => <option key={item}>{item}</option>)}
             </select>
           </label>
+          <label>Experience level
+            <select defaultValue={experienceLevel} name="experienceLevel">
+              <option value="">Any experience</option>
+              {experienceLevels.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
+          <label>Education
+            <select defaultValue={educationRequirement} name="educationRequirement">
+              <option value="">Any education</option>
+              {educationLevels.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
           <label>Minimum monthly salary (BDT)
             <input defaultValue={get("minSalary")} min="0" name="minSalary" placeholder="e.g. 50000" type="number" />
           </label>
@@ -171,6 +194,14 @@ async function JobsContent({ searchParams }: PageProps) {
               <option value="30">30 days</option>
             </select>
           </label>
+          <label>Apply before
+            <select defaultValue={deadlineWithin?.toString() ?? ""} name="deadlineWithin">
+              <option value="">Any deadline</option>
+              <option value="7">Next 7 days</option>
+              <option value="14">Next 14 days</option>
+              <option value="30">Next 30 days</option>
+            </select>
+          </label>
           <label>Sort results
             <select defaultValue={sort} name="sort">
               <option value="newest">Newest first</option>
@@ -183,29 +214,33 @@ async function JobsContent({ searchParams }: PageProps) {
 
         <div className="listing-heading">
           <div><h2>{total} {total === 1 ? "opportunity" : "opportunities"}</h2><p>Showing the latest matching roles</p></div>
-          {(q || location || category || employmentType || workMode || minSalary || maxSalary || postedWithin || sort !== "newest") && <Link className="text-link" href="/jobs">Clear filters</Link>}
+          {(q || location || category || employmentType || workMode || experienceLevel || educationRequirement || minSalary || maxSalary || postedWithin || deadlineWithin || sort !== "newest") && <Link className="text-link" href="/jobs">Clear filters</Link>}
         </div>
         <p className="demo-notice">Listings marked DEMO are fictional examples for preview only; applications are disabled. Employers can publish real openings from their dashboard.</p>
         {salaryRangeInvalid && <p className="form-error" role="alert">Maximum salary must be greater than or equal to minimum salary.</p>}
         {jobs.length ? (
-          <div className="search-results">
-            {jobs.map((job) => (
-              <article className={`result-card${job.featuredUntil && job.featuredUntil > new Date() ? " result-card-featured" : ""}`} key={job.id}>
-                <div className="result-logo">{job.companyName.slice(0, 1).toUpperCase()}</div>
-                <div className="result-body">
-                  <div className="result-company">{job.companyName}{isDemoCompany(job.companyName) && <DemoBadge />}{job.featuredUntil && job.featuredUntil > new Date() && <FeaturedBadge />}{job.companyName === job.employer.companyName && job.employer.companyVerification?.status === "VERIFIED" && <VerifiedBadge />}<span className="job-posted">{postedLabel(job.createdAt)}</span></div>
-                  <h3><Link href={`/jobs/${job.id}`}>{job.title}</Link></h3>
-                  <div className="result-meta"><span>{job.location}</span><span>{job.employmentType}</span><span>{job.workMode}</span><span>{job.category}</span></div>
-                  <p className="result-description">{job.description}</p>
-                  <strong className="result-salary">{formatSalary(job.salaryMin, job.salaryMax)} <small>/ month</small></strong>
-                </div>
-                <div className="result-actions">
-                  <SaveJobButton initiallySaved={savedIds.has(job.id)} jobId={job.id} />
-                  <Link className="button button-outline" href={`/jobs/${job.id}`}>View details</Link>
-                </div>
-              </article>
-            ))}
-          </div>
+          <JobSearchResults
+            jobs={jobs.map((job): SearchResultJob => ({
+              id: job.id,
+              title: job.title,
+              companyName: job.companyName,
+              location: job.location,
+              employmentType: job.employmentType,
+              workMode: job.workMode,
+              category: job.category,
+              experienceLevel: job.experienceLevel,
+              educationRequirement: job.educationRequirement,
+              description: job.description,
+              posted: postedLabel(job.createdAt),
+              salary: formatSalary(job.salaryMin, job.salaryMax),
+              deadlineAt: job.deadlineAt.toISOString(),
+              featured: Boolean(job.featuredUntil && job.featuredUntil > new Date()),
+              demo: isDemoCompany(job.companyName),
+              companyVerified: job.companyName === job.employer.companyName &&
+                job.employer.companyVerification?.status === "VERIFIED",
+            }))}
+            savedIds={[...savedIds]}
+          />
         ) : (
           <div className="empty-state"><h2>No matching jobs yet</h2><p>Try changing your search terms or filters.</p><Link className="button button-dark" href="/jobs">Clear filters</Link></div>
         )}

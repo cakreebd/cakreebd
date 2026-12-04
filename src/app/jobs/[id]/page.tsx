@@ -134,6 +134,8 @@ async function JobDetailContent({ params }: PageProps) {
               <span>{job.workMode}</span>
               <span>{job.category}</span>
               <span>{job.location}</span>
+              {job.experienceLevel && <span>{job.experienceLevel}</span>}
+              {job.educationRequirement && <span>{job.educationRequirement} degree</span>}
             </div>
             <div className="detail-salary-card">
               <span className="detail-salary-label">Monthly salary</span>

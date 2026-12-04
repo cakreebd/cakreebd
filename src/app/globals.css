@@ -2682,6 +2682,93 @@ textarea:focus-visible {
   font-size: 12px;
 }
 
+.compare-job-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64736a;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.compare-job-option input {
+  margin: 0;
+  accent-color: #34754c;
+}
+
+.job-compare-bar {
+  position: sticky;
+  z-index: 3;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 12px;
+  margin: 14px 0 0 auto;
+  color: #36493b;
+  background: #fff;
+  border: 1px solid #dfe8df;
+  border-radius: 10px;
+  box-shadow: 0 8px 26px rgba(34, 57, 39, 0.12);
+  font-size: 12px;
+}
+
+.job-compare-bar .button {
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 11px;
+}
+
+.job-compare-bar button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.job-comparison {
+  padding: 18px;
+  margin-top: 15px;
+  background: #fff;
+  border: 1px solid #e5ece6;
+  border-radius: 10px;
+}
+
+.job-comparison-scroll {
+  overflow-x: auto;
+}
+
+.job-comparison table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.job-comparison th,
+.job-comparison td {
+  padding: 10px 12px;
+  border-top: 1px solid #edf1ed;
+  font-size: 12px;
+  vertical-align: top;
+}
+
+.job-comparison th {
+  color: #53645a;
+  background: #f8faf8;
+  font-weight: 700;
+}
+
+.job-comparison thead th {
+  color: #2b6744;
+  background: #f2f7f1;
+}
+
+.job-comparison thead th a {
+  color: inherit;
+}
+
 .save-control {
   position: relative;
 }
@@ -3566,6 +3653,65 @@ textarea:focus-visible {
 .activity-status small {
   color: #8e9891;
   font-size: 11px;
+}
+
+.activity-row:has(.application-progress) {
+  flex-wrap: wrap;
+}
+
+.application-progress {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 13px 0 0;
+  margin: 4px 0 0;
+  list-style: none;
+  border-top: 1px solid #edf1ed;
+}
+
+.application-progress li {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding-top: 15px;
+  color: #97a199;
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.application-progress li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  content: "";
+  background: #e6ebe7;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #dce5dd;
+}
+
+.application-progress li:not(:last-child)::after {
+  position: absolute;
+  top: 4px;
+  left: 12px;
+  width: calc(100% - 14px);
+  height: 2px;
+  content: "";
+  background: #e6ebe7;
+}
+
+.application-progress li.application-progress-complete {
+  color: #39744e;
+  font-weight: 700;
+}
+
+.application-progress li.application-progress-complete::before,
+.application-progress li.application-progress-complete::after {
+  background: #62a274;
 }
 
 .status-pill {

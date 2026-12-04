@@ -33,6 +33,24 @@ export async function GET(request: Request, { params }: RouteContext) {
   }
   const file = await readCv(cvStorageKey);
   if (!file) return NextResponse.json({ error: "The stored CV could not be found." }, { status: 404 });
+  const viewed = await prisma.jobApplication.updateMany({
+    where: { id, cvViewedAt: null },
+    data: { cvViewedAt: new Date() },
+  });
+  if (viewed.count > 0) {
+    const application = await prisma.jobApplication.findUniqueOrThrow({
+      where: { id },
+      select: { applicantId: true, job: { select: { title: true } } },
+    });
+    await prisma.notification.create({
+      data: {
+        userId: application.applicantId,
+        title: "Your CV was viewed",
+        message: `An employer viewed your CV for ${application.job.title}.`,
+        href: "/dashboard/applications",
+      },
+    });
+  }
   return new Response(file.body, {
     headers: {
       "Content-Type": file.contentType,

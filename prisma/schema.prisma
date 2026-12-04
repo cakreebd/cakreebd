@@ -69,6 +69,8 @@ model Job {
   location       String
   employmentType String
   workMode       String   @default("On-site")
+  experienceLevel String?
+  educationRequirement String?
   salaryMin      Int?
   salaryMax      Int?
   description    String
@@ -108,6 +110,7 @@ model JobApplication {
   applicantId String
   coverLetter String?
   status      String   @default("SUBMITTED")
+  cvViewedAt  DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
