@@ -6,6 +6,7 @@ import { toPublicJob } from "@/lib/jobs";
 import { expireJobs } from "@/lib/featured-jobs";
 import { DEMO_COMPANY_PREFIX, isDemoCompany } from "@/lib/demo-content";
 import { JOB_CATEGORIES } from "@/lib/job-categories";
+import { getActiveJobCategories } from "@/lib/job-category-store";
 import { prisma } from "@/lib/prisma";
 
 const logoTones = ["coral", "pink", "orange", "navy", "green", "blue", "teal", "purple"];
@@ -17,7 +18,7 @@ export default function HomePage() {
 async function HomeContent() {
   const user = await getCurrentUser();
   await expireJobs();
-  const [jobs, saved, activeJobCount, hiringCompanyCount, verifiedCompanyCount, categoryCounts, companies] = await Promise.all([
+  const [jobs, saved, activeJobCount, hiringCompanyCount, verifiedCompanyCount, categoryCounts, companies, activeCategories] = await Promise.all([
     prisma.job.findMany({
       where: { status: "ACTIVE" },
       orderBy: [
@@ -83,6 +84,7 @@ async function HomeContent() {
         companyVerification: { select: { status: true } },
       },
     }),
+    getActiveJobCategories(),
   ]);
 
   const initialJobs: Job[] = jobs.map((job, index) => {
@@ -103,13 +105,17 @@ async function HomeContent() {
       <HomeClient
         initialJobs={initialJobs}
         initiallySavedJobIds={saved.map((item) => item.jobId)}
+        categories={activeCategories.map(({ name }) => ({
+          name,
+          icon: JOB_CATEGORIES.find((category) => category.name === name)?.icon ?? "briefcase",
+        }))}
         stats={{
           activeJobs: activeJobCount,
           hiringCompanies: hiringCompanyCount,
           verifiedCompanies: verifiedCompanyCount,
         }}
         categoryCounts={Object.fromEntries(
-          JOB_CATEGORIES.map(({ name }) => [
+          activeCategories.map(({ name }) => [
             name,
             categoryCounts.find((item) => item.category === name)?._count._all ?? 0,
           ]),

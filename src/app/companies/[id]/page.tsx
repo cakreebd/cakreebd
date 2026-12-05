@@ -5,6 +5,7 @@ import SiteHeader from "@/components/site-header";
 import VerifiedBadge from "@/components/verified-badge";
 import FeaturedBadge from "@/components/featured-badge";
 import DemoBadge from "@/components/demo-badge";
+import FollowCompanyButton from "@/components/follow-company-button";
 import { getCurrentUser } from "@/lib/auth";
 import { formatSalary, parseTags } from "@/lib/jobs";
 import { expireJobs } from "@/lib/featured-jobs";
@@ -32,6 +33,12 @@ async function CompanyContent({ params }: PageProps) {
     },
   });
   if (!company?.companyName) notFound();
+  const following = user?.role === "JOB_SEEKER"
+    ? await prisma.companyFollow.findUnique({
+        where: { userId_employerId: { userId: user.id, employerId: company.id } },
+        select: { id: true },
+      })
+    : null;
   const isDemo = isDemoCompany(company.companyName);
   const [jobs, reviews] = await Promise.all([
     prisma.job.findMany({
@@ -83,6 +90,7 @@ async function CompanyContent({ params }: PageProps) {
               <h1>{company.companyName}{isDemo && <DemoBadge />}{company.companyVerification?.status === "VERIFIED" && <VerifiedBadge />}</h1>
               <p className="company-profile-summary">{company.companyBio || "Discover this employer’s open roles and learn more about their team."}</p>
               {company.website && <a className="text-link" href={company.website} rel="noreferrer" target="_blank">Visit company website ↗</a>}
+              {user?.role === "JOB_SEEKER" && <FollowCompanyButton companyId={company.id} initiallyFollowing={Boolean(following)} />}
             </div>
           </div>
           <div className="company-profile-stats">

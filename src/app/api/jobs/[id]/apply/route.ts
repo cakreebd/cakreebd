@@ -11,6 +11,7 @@ import { escapeHtml, sendEmail, siteUrl } from "@/lib/email";
 import { isDemoCompany } from "@/lib/demo-content";
 import { expireJobs } from "@/lib/featured-jobs";
 import { isValidJobId } from "@/lib/jobs";
+import { attemptUserNotificationDelivery } from "@/lib/notification-delivery";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -44,6 +45,11 @@ export async function POST(request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "You have already applied for this job." }, { status: 409 });
   }
 
+  const employerNotification = {
+    title: "New job application",
+    message: `A candidate applied for ${job.title}.`,
+    href: "/dashboard",
+  };
   const application = await prisma.$transaction(async (transaction) => {
     const created = await transaction.jobApplication.create({
       data: {
@@ -55,13 +61,12 @@ export async function POST(request: Request, { params }: RouteContext) {
     await transaction.notification.create({
       data: {
         userId: job.employerId,
-        title: "New job application",
-        message: `A candidate applied for ${job.title}.`,
-        href: "/dashboard",
+        ...employerNotification,
       },
     });
     return created;
   });
+  await attemptUserNotificationDelivery(job.employerId, employerNotification);
   const employer = await prisma.user.findUniqueOrThrow({
     where: { id: job.employerId },
     select: { name: true, email: true, emailNotifications: true },

@@ -8,6 +8,7 @@ import {
 import { badRequest, notFound, readJson } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { escapeHtml, sendEmail, siteUrl } from "@/lib/email";
+import { attemptUserNotificationDelivery } from "@/lib/notification-delivery";
 
 type RouteContext = { params: Promise<{ id: string }> };
 const interviewSchema = z.object({
@@ -74,6 +75,11 @@ export async function POST(request: Request, { params }: RouteContext) {
       });
     }
     return created;
+  });
+  await attemptUserNotificationDelivery(application.applicant.id, {
+    title: "Interview scheduled",
+    message: `An interview for ${application.job.title} has been scheduled.`,
+    href: "/dashboard",
   });
 
   return NextResponse.json({ interview }, { status: 201 });

@@ -3259,6 +3259,72 @@ textarea:focus-visible {
   min-width: 0;
 }
 
+.resume-editor-column {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.resume-profiles {
+  margin-bottom: 20px;
+}
+
+.resume-profile-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+
+.resume-template-modern header {
+  border-bottom-width: 3px;
+}
+
+.resume-template-modern header h1 {
+  color: #285d3b;
+}
+
+.resume-template-compact {
+  padding: 32px;
+}
+
+.resume-template-compact header {
+  padding-bottom: 13px;
+}
+
+.resume-template-compact section {
+  margin-top: 14px;
+}
+
+.resume-template-compact section p {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ats-checker > p {
+  color: #718077;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.ats-checker ul {
+  display: grid;
+  gap: 7px;
+  padding: 0;
+  margin: 14px 0 0;
+  color: #8a8172;
+  font-size: 12px;
+  list-style: none;
+}
+
+.ats-checker .ats-check-complete {
+  color: #39744e;
+}
+
+.resume-paper header small {
+  overflow-wrap: anywhere;
+}
+
 .resume-entry {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3347,6 +3413,206 @@ textarea:focus-visible {
   font-size: 13px;
 }
 
+.career-preferences-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px;
+  background: #f7faf7;
+  border: 1px solid #e6ece7;
+  border-radius: 8px;
+}
+
+.career-preferences-fields > h3,
+.career-preferences-fields > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.career-category-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  padding: 12px;
+  margin: 0;
+  border: 1px solid #e1e9e2;
+  border-radius: 7px;
+}
+
+.career-category-options legend {
+  padding: 0 5px;
+  color: #55645a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.notification-preferences {
+  margin-top: 18px;
+}
+
+.notification-preference-row,
+.sms-code-form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid #edf1ed;
+}
+
+.notification-preference-row > div {
+  min-width: 0;
+}
+
+.notification-preference-row p {
+  margin: 5px 0 0;
+  color: #7a867d;
+  font-size: 12px;
+}
+
+.sms-code-form {
+  justify-content: flex-start;
+  border-top: 0;
+}
+
+.sms-code-form label {
+  display: grid;
+  min-width: 180px;
+  gap: 6px;
+  color: #55645a;
+  font-size: 12px;
+}
+
+.sms-code-form input {
+  padding: 9px 10px;
+  border: 1px solid #dce4de;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.follow-company-control {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.follow-company-control .form-error {
+  font-size: 12px;
+}
+
+.portfolio-editor-subsection {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #e6ece7;
+  border-radius: 8px;
+}
+
+.portfolio-editor-subsection .dashboard-card-heading {
+  margin: 0;
+}
+
+.portfolio-editor-subsection h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.portfolio-edit-entry,
+.portfolio-link-entry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  padding: 12px;
+  background: #f7faf7;
+  border-radius: 7px;
+}
+
+.portfolio-link-entry {
+  grid-template-columns: 1fr 2fr auto;
+}
+
+.portfolio-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.portfolio-skills,
+.portfolio-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 0;
+  list-style: none;
+}
+
+.portfolio-skills li {
+  padding: 6px 10px;
+  color: #39744e;
+  background: #edf7ef;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.portfolio-project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.portfolio-project {
+  padding: 14px;
+  border: 1px solid #e6ece7;
+  border-radius: 8px;
+}
+
+.portfolio-project h3 {
+  margin: 0 0 8px;
+}
+
+.portfolio-project p {
+  color: #647168;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.portfolio-links li a {
+  color: #34734d;
+  font-weight: 650;
+}
+
+.public-portfolio {
+  display: grid;
+  max-width: 920px;
+  gap: 16px;
+  padding-top: 35px;
+  padding-bottom: 60px;
+}
+
+.public-portfolio-hero {
+  padding: 26px;
+  background: #f3f7f1;
+  border-radius: 12px;
+}
+
+.public-portfolio-hero h1 {
+  margin: 7px 0;
+  font-size: clamp(30px, 5vw, 46px);
+}
+
+.public-portfolio-hero > p:not(.section-kicker) {
+  color: #637168;
+  line-height: 1.6;
+}
+
+.public-portfolio-summary {
+  max-width: 700px;
+  margin-top: 18px;
+}
+
 .resume-empty {
   margin-top: 25px;
   color: #879189;
@@ -3383,6 +3649,16 @@ textarea:focus-visible {
 
 .admin-shell .dashboard-quick-links {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.admin-category-form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  margin: 18px 0;
+}
+
+.admin-category-form button {
+  min-height: 43px;
 }
 
 .admin-market-pulse {
@@ -4136,6 +4412,28 @@ textarea:focus-visible {
 }
 
 @media (max-width: 800px) {
+  .resume-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .resume-editor-column {
+    grid-row: 2;
+  }
+
+  .resume-paper {
+    grid-row: 1;
+  }
+
+  .notification-preference-row,
+  .sms-code-form {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .portfolio-link-entry {
+    grid-template-columns: 1fr;
+  }
+
   .company-discovery-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -4193,6 +4491,11 @@ textarea:focus-visible {
 }
 
 @media (max-width: 600px) {
+  .career-preferences-fields,
+  .portfolio-edit-entry {
+    grid-template-columns: 1fr;
+  }
+
   .profile-picture-editor {
     align-items: flex-start;
     gap: 12px;

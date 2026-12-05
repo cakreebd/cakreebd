@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth";
 import { readCv } from "@/lib/cv-storage";
 import { prisma } from "@/lib/prisma";
+import { attemptUserNotificationDelivery } from "@/lib/notification-delivery";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -42,14 +43,18 @@ export async function GET(request: Request, { params }: RouteContext) {
       where: { id },
       select: { applicantId: true, job: { select: { title: true } } },
     });
+    const notification = {
+      title: "Your CV was viewed",
+      message: `An employer viewed your CV for ${application.job.title}.`,
+      href: "/dashboard/applications",
+    };
     await prisma.notification.create({
       data: {
         userId: application.applicantId,
-        title: "Your CV was viewed",
-        message: `An employer viewed your CV for ${application.job.title}.`,
-        href: "/dashboard/applications",
+        ...notification,
       },
     });
+    await attemptUserNotificationDelivery(application.applicantId, notification);
   }
   return new Response(file.body, {
     headers: {

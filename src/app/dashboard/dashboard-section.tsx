@@ -8,8 +8,11 @@ import { isBkashConfigured } from "@/lib/bkash";
 import { expireJobs } from "@/lib/featured-jobs";
 import { isDemoCompany } from "@/lib/demo-content";
 import type { EmployerJobAnalytics } from "@/lib/employer-analytics";
+import { getActiveJobCategories } from "@/lib/job-category-store";
 import { toPublicJob } from "@/lib/jobs";
 import { prisma } from "@/lib/prisma";
+import { parseCareerPreferences } from "@/lib/career-preferences";
+import { parsePortfolioRecord } from "@/lib/portfolio";
 
 export default function DashboardPage() {
   return <DashboardSectionPage section="overview" />;
@@ -24,7 +27,7 @@ async function DashboardContent({ section }: { section: string }) {
   if (!user) redirect("/login");
   if (user.role === "ADMIN") redirect("/admin");
   const allowedSections = user.role === "JOB_SEEKER"
-    ? ["overview", "applications", "saved", "alerts", "profile", "cv", "notifications"]
+    ? ["overview", "applications", "saved", "companies", "alerts", "profile", "portfolio", "cv", "notifications"]
     : ["overview", "post-job", "jobs", "applicants", "analytics", "candidates", "company", "verification", "plan", "notifications"];
   if (!allowedSections.includes(section)) redirect("/dashboard");
   await expireJobs();
@@ -45,6 +48,9 @@ async function DashboardContent({ section }: { section: string }) {
         cvFileName: true,
         profileVisible: true,
         emailNotifications: true,
+        smsNotifications: true,
+        phoneVerifiedAt: true,
+        careerPreferences: true,
         notifications: {
           where: { readAt: null },
           orderBy: { createdAt: "desc" },
@@ -107,6 +113,20 @@ async function DashboardContent({ section }: { section: string }) {
       throw new Error("Could not load the saved profile skills.", { cause: error });
     }
     const { profilePictureStorageKey, ...candidateProfile } = profile;
+    const [followedCompanies, portfolioRecord] = await Promise.all([
+      section === "companies"
+        ? prisma.companyFollow.findMany({
+            where: { userId: user.id },
+            include: {
+              employer: { select: { id: true, companyName: true, companyBio: true, website: true } },
+            },
+            orderBy: { createdAt: "desc" },
+          })
+        : Promise.resolve([]),
+      section === "portfolio"
+        ? prisma.candidatePortfolio.findUnique({ where: { userId: user.id } })
+        : Promise.resolve(null),
+    ]);
     const recommendedJobs = section === "overview"
       ? await prisma.job.findMany({
           where: { status: "ACTIVE", NOT: { employerId: user.id } },
@@ -135,6 +155,9 @@ async function DashboardContent({ section }: { section: string }) {
             ...candidateProfile,
             profilePictureUrl: profilePictureStorageKey ? "/api/profile/picture" : null,
             skills,
+            careerPreferences: parseCareerPreferences(profile.careerPreferences ?? "{}"),
+            smsNotifications: profile.smsNotifications ?? false,
+            phoneVerifiedAt: profile.phoneVerifiedAt?.toISOString() ?? null,
           }}
           recommendedJobs={recommendedJobs?.map((job) => ({
             ...toPublicJob(job),
@@ -172,11 +195,21 @@ async function DashboardContent({ section }: { section: string }) {
             ...notification,
             createdAt: notification.createdAt.toISOString(),
           }))}
+          followedCompanies={followedCompanies.flatMap((follow) => follow.employer.companyName
+            ? [{
+                id: follow.employer.id,
+                name: follow.employer.companyName,
+                bio: follow.employer.companyBio,
+                website: follow.employer.website,
+              }]
+            : [])}
+          portfolio={portfolioRecord ? parsePortfolioRecord(portfolioRecord) : null}
         />
       </>
     );
   }
 
+  const categories = section === "post-job" ? await getActiveJobCategories() : [];
   const employerPlan = await prisma.employerPlan.upsert({
     where: { userId: user.id },
     create: { userId: user.id },
@@ -317,6 +350,7 @@ async function DashboardContent({ section }: { section: string }) {
       <DashboardClient
         mode="EMPLOYER"
         section={section}
+        categories={categories}
         profile={{
           ...employerProfile,
           profilePictureUrl: profilePictureStorageKey ? "/api/profile/picture" : null,

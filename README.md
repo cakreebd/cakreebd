@@ -34,7 +34,10 @@ Use a separate job-seeker account to try candidate profiles, saved jobs, CV uplo
 - Account registration and sign-in for job seekers and employers
 - Database-backed sessions using secure, HTTP-only cookies
 - Candidate profile, skills, preferred location, profile picture (JPEG/PNG/WebP, maximum 3 MB), and private CV upload (PDF/DOCX, maximum 5 MB; local files in development, private Vercel Blob in deployments)
+- Candidate career preferences for job titles, categories, locations, employment types, work modes, salary, experience, and education; used to rank dashboard recommendations
 - Persistent saved jobs and job applications with optional cover letters
+- Followed companies with in-app alerts when they publish new jobs
+- Optional public candidate portfolios with projects and external links; visibility is controlled by the candidate
 - Employer company profile, job posting, job status management, and application review
 - Job postings automatically close one calendar month after publishing; employers can reopen a listing for another month
 - Public company pages with active openings
@@ -42,10 +45,11 @@ Use a separate job-seeker account to try candidate profiles, saved jobs, CV uplo
 - Interview scheduling with in-app candidate and employer notifications
 - Saved job alerts with matching jobs shown in the candidate dashboard
 - Employer job-posting packages with active-job limits and featured listing placement on Growth
-- Candidate resume builder with printable / Save as PDF output
+- Multiple candidate resume profiles with three single-column templates, printable / Save as PDF output, browser spell-check, and a deterministic ATS-readiness checklist (no AI-generated content)
 - Verified company reviews, published after admin moderation
 - Employer company-registration submissions with admin-reviewed verification badges
 - Email updates for opted-in application/interview events and scheduled job-alert digests
+- Optional SMS job alerts and application updates after Twilio phone verification, plus opt-in browser push notifications
 - Protected admin dashboard for reviewing content and suspending accounts or listings
 - bKash Tokenized Checkout for employer package purchases (requires merchant credentials)
 - Authorized employer access to a candidate CV only for that employer's application
@@ -85,6 +89,8 @@ Employer package prices are shown in Bangladeshi taka. Paid package entitlements
 The scheduled job-alert endpoint also closes listings after their one-calendar-month deadline. Configure the scheduled request below to ensure expired listings are closed even when nobody visits the site.
 
 Set `RESEND_API_KEY`, a verified `EMAIL_FROM`, and `SITE_URL` to enable email. Users must opt in under their dashboard profile. Interview/application emails are sent when those events occur. Configure a scheduled job (for example every 15 minutes) to `POST /api/cron/job-alerts` with a Bearer token containing the server-side `CRON_SECRET`. Keep the secret in your scheduler, never in browser code.
+
+To enable SMS, configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`, and `TWILIO_MESSAGING_SERVICE_SID` in the server environment. Users must verify their phone number and explicitly enable SMS in their profile; phone numbers must use international E.164 format. To enable browser push, set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (for example, `mailto:admin@example.com`). Generate a VAPID key pair with `npx web-push generate-vapid-keys`; keep the private key server-side. Users must separately enable push in their browser. Both channels remain unavailable until configured.
 
 ### bKash package checkout
 

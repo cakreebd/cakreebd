@@ -7,11 +7,12 @@ import FeaturedBadge from "@/components/featured-badge";
 import SiteHeader from "@/components/site-header";
 import VerifiedBadge from "@/components/verified-badge";
 import { getCurrentUser } from "@/lib/auth";
-import { jobCategoryFromSlug } from "@/lib/job-categories";
+import { JOB_CATEGORIES, jobCategorySlug } from "@/lib/job-categories";
 import { dateDaysAgo, formatSalary, postedLabel } from "@/lib/jobs";
 import { formatJobDeadline } from "@/lib/job-deadline";
 import { isDemoCompany } from "@/lib/demo-content";
 import { expireJobs } from "@/lib/featured-jobs";
+import { getActiveJobCategories } from "@/lib/job-category-store";
 import { prisma } from "@/lib/prisma";
 
 type PageProps = {
@@ -28,8 +29,17 @@ export default function JobCategoryPage({ params, searchParams }: PageProps) {
 }
 
 async function CategoryContent({ params, searchParams }: PageProps) {
-  const [{ slug }, filters, user] = await Promise.all([params, searchParams, getCurrentUser()]);
-  const category = jobCategoryFromSlug(slug);
+  const [{ slug }, filters, user, activeCategories] = await Promise.all([
+    params,
+    searchParams,
+    getCurrentUser(),
+    getActiveJobCategories(),
+  ]);
+  const categoryRecord = activeCategories.find((item) => jobCategorySlug(item.name) === slug);
+  const categoryMetadata = JOB_CATEGORIES.find((item) => item.name === categoryRecord?.name);
+  const category = categoryRecord
+    ? { ...categoryRecord, description: categoryMetadata?.description ?? "Explore current openings in this field." }
+    : null;
   if (!category) notFound();
   await expireJobs();
 

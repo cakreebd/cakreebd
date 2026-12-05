@@ -8,6 +8,7 @@ import {
 import { badRequest, notFound, readJson } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { escapeHtml, sendEmail, siteUrl } from "@/lib/email";
+import { attemptUserNotificationDelivery } from "@/lib/notification-delivery";
 
 type RouteContext = { params: Promise<{ id: string }> };
 const statusSchema = z.object({
@@ -35,6 +36,11 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     },
   });
   if (!application) return notFound("Application not found in your employer account.");
+  const notification = {
+    title: "Application status updated",
+    message: `Your application for ${application.job.title} is now ${parsed.data.status.toLowerCase()}.`,
+    href: "/dashboard",
+  };
   await prisma.$transaction([
     prisma.jobApplication.update({
       where: { id: application.id },
@@ -43,12 +49,11 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     prisma.notification.create({
       data: {
         userId: application.applicant.id,
-        title: "Application status updated",
-        message: `Your application for ${application.job.title} is now ${parsed.data.status.toLowerCase()}.`,
-        href: "/dashboard",
+        ...notification,
       },
     }),
   ]);
+  await attemptUserNotificationDelivery(application.applicant.id, notification);
   if (application.applicant.emailNotifications) {
     const dashboardUrl = siteUrl("/dashboard");
     await sendEmail({

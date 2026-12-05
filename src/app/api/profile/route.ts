@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth";
 import { badRequest, readJson } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
+import { careerPreferencesSchema, parseCareerPreferences } from "@/lib/career-preferences";
 
 const profileSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
@@ -20,6 +21,8 @@ const profileSchema = z.object({
   website: z.string().trim().url().max(250).nullable().optional(),
   profileVisible: z.boolean().optional(),
   emailNotifications: z.boolean().optional(),
+  smsNotifications: z.boolean().optional(),
+  careerPreferences: careerPreferencesSchema.optional(),
 });
 
 function parseSkills(value: string) {
@@ -35,11 +38,18 @@ function parseSkills(value: string) {
   return parsed.filter((skill): skill is string => typeof skill === "string");
 }
 
-function serializeProfile<T extends { skills: string; profilePictureStorageKey: string | null }>(profile: T) {
-  const { skills, profilePictureStorageKey, ...fields } = profile;
+function serializeProfile<T extends {
+  skills: string;
+  careerPreferences: string | null;
+  smsNotifications: boolean | null;
+  profilePictureStorageKey: string | null;
+}>(profile: T) {
+  const { skills, careerPreferences, profilePictureStorageKey, ...fields } = profile;
   return {
     ...fields,
+    smsNotifications: fields.smsNotifications ?? false,
     skills: parseSkills(skills),
+    careerPreferences: parseCareerPreferences(careerPreferences ?? "{}"),
     profilePictureUrl: profilePictureStorageKey ? "/api/profile/picture" : null,
   };
 }
@@ -66,6 +76,9 @@ export async function GET(request: Request) {
       website: true,
       profileVisible: true,
       emailNotifications: true,
+      smsNotifications: true,
+      phoneVerifiedAt: true,
+      careerPreferences: true,
     },
   });
   return NextResponse.json({ profile: serializeProfile(profile) });
@@ -94,12 +107,32 @@ export async function PATCH(request: Request) {
     parsed.data.headline !== undefined ||
     parsed.data.bio !== undefined ||
     parsed.data.skills !== undefined ||
-    parsed.data.emailNotifications !== undefined
+    parsed.data.emailNotifications !== undefined ||
+    parsed.data.smsNotifications !== undefined ||
+    parsed.data.careerPreferences !== undefined
   )) {
     return roleRequiredResponse();
   }
   if (user.role === "EMPLOYER" && parsed.data.profileVisible !== undefined) {
     return roleRequiredResponse();
+  }
+  if (
+    user.role !== "JOB_SEEKER" &&
+    (parsed.data.smsNotifications !== undefined || parsed.data.careerPreferences !== undefined)
+  ) {
+    return roleRequiredResponse();
+  }
+  if (user.role === "JOB_SEEKER" && parsed.data.smsNotifications === true) {
+    const phone = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { phone: true, phoneVerifiedAt: true },
+    });
+    if (
+      parsed.data.phone !== undefined && parsed.data.phone !== phone.phone ||
+      !phone.phone || !phone.phoneVerifiedAt
+    ) {
+      return badRequest("Verify your current phone number before enabling SMS notifications.");
+    }
   }
   if (
     user.role === "EMPLOYER" &&
@@ -118,7 +151,7 @@ export async function PATCH(request: Request) {
     return badRequest("Company website must start with http:// or https://.");
   }
 
-  const { skills, ...profileData } = parsed.data;
+  const { skills, careerPreferences, ...profileData } = parsed.data;
   const profile = await prisma.$transaction(async (transaction) => {
     const currentCompany = user.role === "EMPLOYER" && parsed.data.companyName !== undefined
       ? await transaction.user.findUniqueOrThrow({
@@ -126,11 +159,23 @@ export async function PATCH(request: Request) {
           select: { companyName: true, companyVerification: { select: { status: true } } },
         })
       : null;
+    const currentPhone = parsed.data.phone !== undefined
+      ? await transaction.user.findUniqueOrThrow({
+          where: { id: user.id },
+          select: { phone: true },
+        })
+      : null;
+    const phoneChanged = currentPhone !== null &&
+      currentPhone.phone !== (parsed.data.phone ?? null);
     const updatedProfile = await transaction.user.update({
       where: { id: user.id },
       data: {
         ...profileData,
         ...(skills ? { skills: JSON.stringify(skills) } : {}),
+        ...(careerPreferences ? { careerPreferences: JSON.stringify(careerPreferences) } : {}),
+        ...(phoneChanged
+          ? { phoneVerifiedAt: null, smsNotifications: false, smsVerificationSentAt: null }
+          : {}),
       },
       select: {
         id: true,
@@ -149,6 +194,9 @@ export async function PATCH(request: Request) {
         website: true,
         profileVisible: true,
         emailNotifications: true,
+        smsNotifications: true,
+        phoneVerifiedAt: true,
+        careerPreferences: true,
       },
     });
     if (

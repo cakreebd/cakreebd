@@ -7,13 +7,13 @@ import { getCurrentUser } from "@/lib/auth";
 import { dateDaysAgo, findJobsBySalaryAscending, formatSalary, postedLabel } from "@/lib/jobs";
 import { isDemoCompany } from "@/lib/demo-content";
 import { expireJobs } from "@/lib/featured-jobs";
+import { getActiveJobCategories } from "@/lib/job-category-store";
 import { prisma } from "@/lib/prisma";
 
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const categories = ["Technology", "Marketing", "Sales", "Design", "Finance", "Customer service", "Operations", "Education", "Healthcare", "Other"];
 const locations = ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh", "Remote"];
 const types = ["Full-time", "Part-time", "Contract", "Internship", "Temporary"];
 const workModes = ["On-site", "Hybrid", "Remote"];
@@ -25,7 +25,12 @@ export default function JobsPage({ searchParams }: PageProps) {
 }
 
 async function JobsContent({ searchParams }: PageProps) {
-  const [params, user] = await Promise.all([searchParams, getCurrentUser()]);
+  const [params, user, activeCategories] = await Promise.all([
+    searchParams,
+    getCurrentUser(),
+    getActiveJobCategories(),
+  ]);
+  const categories = activeCategories.map((item) => item.name);
   await expireJobs();
   const get = (key: string) => {
     const value = params[key];

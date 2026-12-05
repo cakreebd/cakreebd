@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { EMPLOYER_PLANS, type EmployerPlanKey } from "@/lib/employer-plans";
 import VerifiedBadge from "@/components/verified-badge";
@@ -10,8 +10,12 @@ import DemoBadge from "@/components/demo-badge";
 import DashboardSidebar from "@/components/dashboard-sidebar";
 import ProfileAvatar from "@/components/profile-avatar";
 import ProfilePictureEditor from "@/components/profile-picture-editor";
+import CandidatePortfolioEditor from "@/components/candidate-portfolio-editor";
+import NotificationPreferences from "@/components/notification-preferences";
 import type { EmployerJobAnalytics } from "@/lib/employer-analytics";
 import { JOB_POST_DETAILS_TEMPLATE } from "@/lib/job-post-details";
+import type { CareerPreferences } from "@/lib/career-preferences";
+import type { CandidatePortfolioData } from "@/lib/portfolio";
 
 type BasicJob = {
   id: string;
@@ -35,6 +39,9 @@ type CandidateProfile = {
   cvFileName: string | null;
   profileVisible: boolean;
   emailNotifications: boolean;
+  smsNotifications: boolean;
+  phoneVerifiedAt: string | null;
+  careerPreferences: CareerPreferences;
 };
 
 type EmployerProfile = {
@@ -96,6 +103,7 @@ type CandidateApplication = {
 };
 
 type SavedJob = { id: string; job: BasicJob };
+type FollowedCompany = { id: string; name: string; bio: string | null; website: string | null };
 
 type RecommendedJob = {
   id: string;
@@ -106,6 +114,9 @@ type RecommendedJob = {
   salaryMin: number | null;
   salaryMax: number | null;
   employment: string;
+  workMode: string;
+  experienceLevel: string | null;
+  educationRequirement: string | null;
   category: string;
   posted: string;
   tags: string[];
@@ -164,10 +175,13 @@ type Props =
       applications: CandidateApplication[];
       savedJobs: SavedJob[];
       notifications: DashboardNotification[];
+      followedCompanies: FollowedCompany[];
+      portfolio: CandidatePortfolioData | null;
     }
   | {
       mode: "EMPLOYER";
       section: string;
+      categories: { id: string; name: string }[];
       profile: EmployerProfile;
       jobs: EmployerJob[];
       plan: "FREE" | "STARTER" | "GROWTH";
@@ -187,11 +201,15 @@ function median(values: number[]) {
     : Math.round((lower + upper) / 2);
 }
 
+function splitList(value: string, maximumItemLength: number) {
+  return [...new Set(value.split(",").map((item) => item.trim().slice(0, maximumItemLength)).filter(Boolean))].slice(0, 10);
+}
+
 export default function DashboardClient(props: Props) {
   if (props.mode === "JOB_SEEKER") {
-    return <CandidateDashboard section={props.section} profile={props.profile} recommendedJobs={props.recommendedJobs} initialApplications={props.applications} initialSavedJobs={props.savedJobs} notifications={props.notifications} />;
+    return <CandidateDashboard section={props.section} profile={props.profile} recommendedJobs={props.recommendedJobs} initialApplications={props.applications} initialSavedJobs={props.savedJobs} notifications={props.notifications} initialFollowedCompanies={props.followedCompanies} initialPortfolio={props.portfolio} />;
   }
-  return <EmployerDashboard section={props.section} profile={props.profile} initialJobs={props.jobs} plan={props.plan} jobPostsCreated={props.jobPostsCreated} analytics={props.analytics} paymentConfigured={props.paymentConfigured} planExpiresAt={props.planExpiresAt} notifications={props.notifications} />;
+  return <EmployerDashboard section={props.section} categories={props.categories} profile={props.profile} initialJobs={props.jobs} plan={props.plan} jobPostsCreated={props.jobPostsCreated} analytics={props.analytics} paymentConfigured={props.paymentConfigured} planExpiresAt={props.planExpiresAt} notifications={props.notifications} />;
 }
 
 function CandidateDashboard({
@@ -201,6 +219,8 @@ function CandidateDashboard({
   initialApplications,
   initialSavedJobs,
   notifications,
+  initialFollowedCompanies,
+  initialPortfolio,
 }: {
   section: string;
   profile: CandidateProfile;
@@ -208,9 +228,13 @@ function CandidateDashboard({
   initialApplications: CandidateApplication[];
   initialSavedJobs: SavedJob[];
   notifications: DashboardNotification[];
+  initialFollowedCompanies: FollowedCompany[];
+  initialPortfolio: CandidatePortfolioData | null;
 }) {
+  const router = useRouter();
   const [applications, setApplications] = useState(initialApplications);
   const [savedJobs, setSavedJobs] = useState(initialSavedJobs);
+  const [followedCompanies, setFollowedCompanies] = useState(initialFollowedCompanies);
   const [applicationFilter, setApplicationFilter] = useState("ALL");
   const activeApplications = applications.filter((application) => !["REJECTED", "HIRED"].includes(application.status)).length;
   const shortlistedApplications = applications.filter((application) => application.status === "SHORTLISTED").length;
@@ -236,8 +260,14 @@ function CandidateDashboard({
   const [skills, setSkills] = useState(profile.skills.join(", "));
   const [profileVisible, setProfileVisible] = useState(profile.profileVisible);
   const [emailNotifications, setEmailNotifications] = useState(profile.emailNotifications);
+  const [careerPreferences, setCareerPreferences] = useState(profile.careerPreferences);
+  const [jobTitlePreferences, setJobTitlePreferences] = useState(profile.careerPreferences.jobTitles.join(", "));
+  const [locationPreferences, setLocationPreferences] = useState(profile.careerPreferences.locations.join(", "));
+  const [employmentTypePreferences, setEmploymentTypePreferences] = useState(profile.careerPreferences.employmentTypes.join(", "));
+  const [workModePreferences, setWorkModePreferences] = useState(profile.careerPreferences.workModes.join(", "));
   const [cvName, setCvName] = useState(profile.cvFileName);
   const [alerts, setAlerts] = useState<JobAlert[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<{ id: string; name: string }[]>([]);
   const [salaryCategory, setSalaryCategory] = useState("ALL");
   const [salaryExpectation, setSalaryExpectation] = useState("");
   const [message, setMessage] = useState("");
@@ -259,13 +289,15 @@ function CandidateDashboard({
     overview: "Your dashboard",
     applications: "Application activity",
     saved: "Saved jobs",
+    companies: "Followed companies",
     alerts: "Job alerts",
     profile: "My profile",
+    portfolio: "My portfolio",
     cv: "My CV",
     notifications: "Notifications",
   };
   const scoredRecommendations = recommendedJobs
-    .map((job) => getJobMatch(job, skills, location))
+    .map((job) => getJobMatch(job, skills, location, careerPreferences))
     .filter((recommendation) => recommendation.score > 0 &&
       !applications.some((application) => application.job.id === recommendation.job.id) &&
       !savedJobs.some((savedJob) => savedJob.job.id === recommendation.job.id))
@@ -322,6 +354,18 @@ function CandidateDashboard({
       });
   }, []);
 
+  useEffect(() => {
+    fetch("/api/job-categories")
+      .then(async (response) => {
+        const result = (await response.json()) as { categories?: { id: string; name: string }[]; error?: string };
+        if (!response.ok || !result.categories) throw new Error(result.error ?? "Job categories could not be loaded.");
+        setCategoryOptions(result.categories);
+      })
+      .catch((loadError: unknown) => {
+        setError(loadError instanceof Error ? loadError.message : "Job categories could not be loaded.");
+      });
+  }, []);
+
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -340,6 +384,7 @@ function CandidateDashboard({
           skills: skills.split(",").map((skill) => skill.trim()).filter(Boolean),
           profileVisible,
           emailNotifications,
+          careerPreferences,
         }),
       });
       const result = (await response.json()) as { error?: string };
@@ -349,6 +394,7 @@ function CandidateDashboard({
       }
 
       setMessage("Your profile has been saved.");
+      router.refresh();
     } catch {
       setError("Could not reach the server. Please try again.");
     } finally {
@@ -494,6 +540,20 @@ function CandidateDashboard({
     }
   }
 
+  async function unfollowCompany(companyId: string) {
+    try {
+      const response = await fetch(`/api/companies/${companyId}/follow`, { method: "DELETE" });
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string };
+        setError(result.error ?? "This company could not be unfollowed.");
+        return;
+      }
+      setFollowedCompanies((items) => items.filter((item) => item.id !== companyId));
+    } catch {
+      setError("Could not reach the server. Please try again.");
+    }
+  }
+
   return (
     <main className="dashboard-shell">
       <div className="dashboard-layout">
@@ -524,7 +584,7 @@ function CandidateDashboard({
       </section>
       <section aria-labelledby="job-matches-title" className="job-match-section">
         <div className="job-match-heading">
-          <div><p className="section-kicker">PERSONALIZED FOR YOU</p><h2 id="job-matches-title">Your best job matches</h2><p>Recommendations are based on the skills and location in your profile.</p></div>
+          <div><p className="section-kicker">PERSONALIZED FOR YOU</p><h2 id="job-matches-title">Your best job matches</h2><p>Recommendations use your skills, location, and career preferences.</p></div>
           <Link className="text-link" href="/jobs">Explore all jobs →</Link>
         </div>
         {scoredRecommendations.length > 0 ? <div className="job-match-grid">{scoredRecommendations.map(({ job, score, matchedSkills, locationMatches }) => (
@@ -567,7 +627,7 @@ function CandidateDashboard({
         <Link href="/dashboard/alerts"><strong>Job alerts</strong><span>Get new opportunities that fit →</span></Link>
         <Link href="/dashboard/profile"><strong>My profile</strong><span>Keep your professional details current →</span></Link>
       </div>}
-      <div className={`dashboard-columns${["overview", "profile", "applications", "saved", "alerts", "cv", "notifications"].includes(section) ? " dashboard-single-column" : ""}`}>
+      <div className={`dashboard-columns${["overview", "profile", "portfolio", "companies", "applications", "saved", "alerts", "cv", "notifications"].includes(section) ? " dashboard-single-column" : ""}`}>
         <div className="dashboard-main-column">
           {section === "profile" &&
           <section className="dashboard-card" id="candidate-profile">
@@ -576,15 +636,73 @@ function CandidateDashboard({
             <form className="dashboard-form" onSubmit={saveProfile}>
               <label>Full name<input maxLength={80} minLength={2} onChange={(event) => setName(event.target.value)} required value={name} /></label>
               <label>Email address<input disabled value={profile.email} /></label>
-              <label>Phone number<input maxLength={30} onChange={(event) => setPhone(event.target.value)} placeholder="+880 1XXX-XXXXXX" value={phone} /></label>
+              <label>Phone number<input maxLength={30} onChange={(event) => setPhone(event.target.value)} placeholder="+8801XXXXXXXXX" value={phone} /></label>
               <label>Preferred location<input maxLength={100} onChange={(event) => setLocation(event.target.value)} placeholder="Dhaka or open to remote" value={location} /></label>
               <label className="full-width">Professional headline<input maxLength={140} onChange={(event) => setHeadline(event.target.value)} placeholder="e.g. Product designer making useful things" value={headline} /></label>
               <label className="full-width">About you<textarea maxLength={3000} onChange={(event) => setBio(event.target.value)} placeholder="Share a little about your experience and what you’re looking for." rows={4} value={bio} /></label>
               <label className="full-width">Skills <span className="label-hint">Separate skills with commas</span><input maxLength={1200} onChange={(event) => setSkills(event.target.value)} placeholder="Figma, user research, prototyping" value={skills} /></label>
+              <div className="full-width career-preferences-fields">
+                <h3>Career preferences</h3>
+                <p className="label-hint">Used to personalize job recommendations. Separate multiple values with commas.</p>
+                <label>Target job titles<input maxLength={800} onChange={(event) => {
+                  setJobTitlePreferences(event.target.value);
+                  setCareerPreferences((current) => ({ ...current, jobTitles: splitList(event.target.value, 80) }));
+                }} placeholder="Product Designer, UX Researcher" value={jobTitlePreferences} /></label>
+                <label>Preferred locations<input maxLength={800} onChange={(event) => {
+                  setLocationPreferences(event.target.value);
+                  setCareerPreferences((current) => ({ ...current, locations: splitList(event.target.value, 80) }));
+                }} placeholder="Dhaka, Remote" value={locationPreferences} /></label>
+                <label>Employment types<input maxLength={400} onChange={(event) => {
+                  setEmploymentTypePreferences(event.target.value);
+                  setCareerPreferences((current) => ({ ...current, employmentTypes: splitList(event.target.value, 40) }));
+                }} placeholder="Full-time, Internship" value={employmentTypePreferences} /></label>
+                <label>Work modes<input maxLength={200} onChange={(event) => {
+                  setWorkModePreferences(event.target.value);
+                  setCareerPreferences((current) => ({ ...current, workModes: splitList(event.target.value, 40) }));
+                }} placeholder="Remote, Hybrid" value={workModePreferences} /></label>
+                <label>Minimum monthly salary (BDT)<input inputMode="numeric" max="100000000" min="0" onChange={(event) => setCareerPreferences((current) => ({ ...current, minimumSalary: event.target.value ? Number(event.target.value) : null }))} type="number" value={careerPreferences.minimumSalary ?? ""} /></label>
+                <label>Experience level<input maxLength={80} onChange={(event) => setCareerPreferences((current) => ({ ...current, experienceLevel: event.target.value || null }))} placeholder="Mid-level" value={careerPreferences.experienceLevel ?? ""} /></label>
+                <label className="full-width">Education requirement<input maxLength={120} onChange={(event) => setCareerPreferences((current) => ({ ...current, educationRequirement: event.target.value || null }))} placeholder="Bachelor’s degree or equivalent" value={careerPreferences.educationRequirement ?? ""} /></label>
+                <fieldset className="career-category-options full-width">
+                  <legend>Preferred job categories</legend>
+                  {categoryOptions.length > 0 ? categoryOptions.map((category) => <label className="visibility-option" key={category.id}>
+                    <input checked={careerPreferences.categories.includes(category.name)} className="visibility-checkbox" onChange={(event) => setCareerPreferences((current) => ({
+                      ...current,
+                      categories: event.target.checked
+                        ? [...current.categories, category.name]
+                        : current.categories.filter((name) => name !== category.name),
+                    }))} type="checkbox" />
+                    {category.name}
+                  </label>) : <span className="label-hint">No job categories are available yet.</span>}
+                </fieldset>
+              </div>
               <label className="full-width"><span>Employer search visibility</span><span className="visibility-option"><input checked={profileVisible} className="visibility-checkbox" onChange={(event) => setProfileVisible(event.target.checked)} type="checkbox" /><span>Allow employers to find my name, profile picture, headline, location, bio, and skills. Contact details and CV stay private. Employers you apply to can also see your profile picture.</span></span></label>
               <label className="full-width"><span>Email updates</span><span className="visibility-option"><input checked={emailNotifications} className="visibility-checkbox" onChange={(event) => setEmailNotifications(event.target.checked)} type="checkbox" /><span>Send me interview and application updates, plus matching job-alert emails.</span></span></label>
               <button className="button button-primary" disabled={busy} type="submit">{busy ? "Saving..." : "Save profile"}</button>
             </form>
+            <NotificationPreferences
+              key={`${phone}:${phone === (profile.phone ?? "") ? profile.phoneVerifiedAt : "unverified"}`}
+              phone={phone}
+              savedPhone={profile.phone ?? ""}
+              phoneVerifiedAt={phone === (profile.phone ?? "") ? profile.phoneVerifiedAt : null}
+              smsNotifications={profile.smsNotifications && phone === (profile.phone ?? "")}
+            />
+          </section>}
+
+          {section === "portfolio" && <CandidatePortfolioEditor
+            initialPortfolio={initialPortfolio}
+            name={profile.name}
+            profileHeadline={profile.headline}
+          />}
+
+          {section === "companies" && <section className="dashboard-card">
+            <div className="dashboard-card-heading"><div><p className="section-kicker">COMPANY UPDATES</p><h2>Followed companies</h2></div><span className="count-badge">{followedCompanies.length}</span></div>
+            {followedCompanies.length ? <div className="dashboard-list">{followedCompanies.map((company) => (
+              <article className="activity-row" key={company.id}>
+                <div><Link className="activity-title" href={`/companies/${company.id}`}>{company.name}</Link>{company.bio && <p>{company.bio}</p>}{company.website && <a className="text-link" href={company.website} rel="noreferrer" target="_blank">Company website ↗</a>}</div>
+                <button className="subtle-button" onClick={() => void unfollowCompany(company.id)} type="button">Unfollow</button>
+              </article>
+            ))}</div> : <div className="dashboard-empty"><p>Follow companies to keep track of their profiles and new job posts.</p><Link className="text-link" href="/companies">Explore companies →</Link></div>}
           </section>}
 
           {section === "applications" &&
@@ -642,7 +760,7 @@ function CandidateDashboard({
               <label>Alert name<input maxLength={80} minLength={2} name="name" placeholder="Remote product jobs" required /></label>
               <label>Keywords<input maxLength={100} name="query" placeholder="Designer, React..." /></label>
               <label>Location<input maxLength={100} name="location" placeholder="Dhaka or Remote" /></label>
-              <label>Category<select defaultValue="" name="category"><option value="">Any category</option>{["Technology", "Marketing", "Sales", "Design", "Finance", "Customer service", "Operations", "Education", "Healthcare", "Other"].map((item) => <option key={item}>{item}</option>)}</select></label>
+              <label>Category<select defaultValue="" name="category"><option value="">Any category</option>{categoryOptions.map((item) => <option key={item.id}>{item.name}</option>)}</select></label>
               <button className="button button-outline" type="submit">Save job alert</button>
             </form>
             {alerts.length ? <div className="dashboard-list">{alerts.map((alert) => (
@@ -702,6 +820,7 @@ function CandidateDashboard({
 
 function EmployerDashboard({
   section,
+  categories,
   profile,
   initialJobs,
   plan: initialPlan,
@@ -712,6 +831,7 @@ function EmployerDashboard({
   notifications,
 }: {
   section: string;
+  categories: { id: string; name: string }[];
   profile: EmployerProfile;
   initialJobs: EmployerJob[];
   plan: EmployerPlanKey;
@@ -1016,7 +1136,7 @@ function EmployerDashboard({
         };
   const sectionTitles: Record<string, string> = {
     overview: "Hiring overview",
-    "post-job": "Post a job",
+    "post-job": "Post a job2",
     jobs: "Job postings",
     applicants: "Applicants",
     analytics: "Job analytics",
@@ -1039,7 +1159,7 @@ function EmployerDashboard({
         <p>{section === "overview" ? "Post openings and keep your hiring moving." : `Manage ${sectionTitles[section].toLowerCase()} and keep your hiring moving.`}</p>
       </div>
       {section === "overview" && <div className="dashboard-quick-links">
-        <Link href="/dashboard/post-job"><strong>Post a job</strong><span>Publish a new opportunity →</span></Link>
+        <Link href="/dashboard/post-job"><strong>Post a job1</strong><span>Publish a new opportunity →</span></Link>
         <Link href="/dashboard/jobs"><strong>Job postings</strong><span>Manage your active openings →</span></Link>
         <Link href="/dashboard/applicants"><strong>Applicants</strong><span>Review candidates and schedule interviews →</span></Link>
         <Link href="/dashboard/candidates"><strong>Find candidates</strong><span>Search profiles shared for discovery →</span></Link>
@@ -1075,10 +1195,11 @@ function EmployerDashboard({
           <section className="dashboard-card" id="employer-post-job">
             <form className="dashboard-form" onSubmit={createJob}>
               <label className="full-width">Job title<input maxLength={140} minLength={3} name="title" placeholder="e.g. Senior Product Designer" required /></label>
-              <label>Category<select defaultValue="Technology" name="category">{["Technology", "Marketing", "Sales", "Design", "Finance", "Customer service", "Operations", "Education", "Healthcare", "Other"].map((item) => <option key={item}>{item}</option>)}</select></label>
+              <label>Category<select defaultValue="" name="category" required><option disabled value="">Select a category</option>{categories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}</select></label>
+              {categories.length === 0 && <p className="form-error full-width">No active job categories are available. Please contact the administrator.</p>}
               <label className="full-width">Job post details <span className="label-hint">Complete each section in order. The deadline cannot be more than one month from posting.</span><textarea maxLength={10000} minLength={30} name="details" required rows={24} defaultValue={JOB_POST_DETAILS_TEMPLATE} /></label>
               <p className="label-hint">Package usage: {activeJobCount} / {EMPLOYER_PLANS[plan].activeJobLimit} active jobs{totalJobPostLimit !== null ? ` · ${jobPostsCreated} / ${totalJobPostLimit} lifetime posts` : ""}</p>
-              <button className="button button-primary" disabled={busy || activeJobCount >= EMPLOYER_PLANS[plan].activeJobLimit || totalJobPostLimitReached} type="submit">{activeJobCount >= EMPLOYER_PLANS[plan].activeJobLimit ? "Active-job limit reached" : totalJobPostLimitReached ? "Free post limit reached" : busy ? "Publishing..." : "Publish job"}</button>
+              <button className="button button-primary" disabled={busy || categories.length === 0 || activeJobCount >= EMPLOYER_PLANS[plan].activeJobLimit || totalJobPostLimitReached} type="submit">{categories.length === 0 ? "No job categories available" : activeJobCount >= EMPLOYER_PLANS[plan].activeJobLimit ? "Active-job limit reached" : totalJobPostLimitReached ? "Free post limit reached" : busy ? "Publishing..." : "Publish job"}</button>
             </form>
           </section>}
 
@@ -1244,13 +1365,38 @@ function JobAnalyticsPanel({ analytics }: { analytics: EmployerJobAnalytics[] })
   );
 }
 
-function getJobMatch(job: RecommendedJob, skillsText: string, preferredLocation: string) {
+function getJobMatch(
+  job: RecommendedJob,
+  skillsText: string,
+  preferredLocation: string,
+  preferences: CareerPreferences,
+) {
   const skills = [...new Set(skillsText.split(",").map((skill) => skill.trim().toLowerCase()).filter(Boolean))];
   const searchableText = `${job.title} ${job.category} ${job.tags.join(" ")}`.toLowerCase();
   const matchedSkills = skills.filter((skill) => searchableText.includes(skill));
-  const locationMatches = Boolean(preferredLocation.trim() && job.location.toLowerCase().includes(preferredLocation.trim().toLowerCase()));
-  const skillScore = skills.length ? (matchedSkills.length / skills.length) * 80 : 0;
-  const score = Math.round(skillScore + (locationMatches ? 20 : 0));
+  const locations = [...preferences.locations, ...(preferredLocation.trim() ? [preferredLocation.trim()] : [])];
+  const locationMatches = locations.some((item) => job.location.toLowerCase().includes(item.toLowerCase()));
+  const titles = preferences.jobTitles.filter((title) => job.title.toLowerCase().includes(title.toLowerCase()));
+  const categoryMatches = preferences.categories.some((category) => job.category.toLowerCase() === category.toLowerCase());
+  const employmentMatches = preferences.employmentTypes.some((type) => job.employment.toLowerCase() === type.toLowerCase());
+  const workModeMatches = preferences.workModes.some((mode) => job.workMode.toLowerCase() === mode.toLowerCase());
+  const salaryMatches = preferences.minimumSalary === null ||
+    (job.salaryMax !== null && job.salaryMax >= preferences.minimumSalary);
+  const experienceMatches = !preferences.experienceLevel ||
+    job.experienceLevel?.toLowerCase().includes(preferences.experienceLevel.toLowerCase());
+  const educationMatches = !preferences.educationRequirement ||
+    job.educationRequirement?.toLowerCase().includes(preferences.educationRequirement.toLowerCase());
+  const score = Math.round(
+    (skills.length ? (matchedSkills.length / skills.length) * 35 : 0) +
+    (preferences.jobTitles.length ? (titles.length / preferences.jobTitles.length) * 25 : 0) +
+    (locations.length ? (locationMatches ? 15 : 0) : 0) +
+    (preferences.categories.length ? (categoryMatches ? 10 : 0) : 0) +
+    (preferences.employmentTypes.length ? (employmentMatches ? 5 : 0) : 0) +
+    (preferences.workModes.length ? (workModeMatches ? 5 : 0) : 0) +
+    (preferences.minimumSalary !== null ? (salaryMatches ? 3 : 0) : 0) +
+    (preferences.experienceLevel ? (experienceMatches ? 1 : 0) : 0) +
+    (preferences.educationRequirement ? (educationMatches ? 1 : 0) : 0),
+  );
   return { job, score, matchedSkills, locationMatches };
 }
 

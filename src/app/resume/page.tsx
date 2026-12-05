@@ -13,18 +13,30 @@ async function ResumeContent() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "JOB_SEEKER") redirect("/dashboard");
-  const [profile, resume] = await Promise.all([
+  const [profile, storedResumes] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: user.id },
       select: { name: true, email: true, phone: true, location: true, headline: true, skills: true },
     }),
-    prisma.candidateResume.upsert({
+    prisma.candidateResume.findMany({
       where: { userId: user.id },
-      create: { userId: user.id },
-      update: {},
       include: { sections: { orderBy: { sortOrder: "asc" } } },
+      orderBy: [{ isDefault: "desc" }, { updatedAt: "asc" }],
     }),
   ]);
+  let resumes = storedResumes;
+  if (resumes.length === 0) {
+    resumes = [await prisma.candidateResume.create({
+        data: { userId: user.id, title: "My Resume", isDefault: true },
+        include: { sections: true },
+      })];
+  } else if (!resumes.some((resume) => resume.isDefault)) {
+    await prisma.candidateResume.update({
+      where: { id: resumes[0].id },
+      data: { isDefault: true },
+    });
+    resumes = resumes.map((resume, index) => index === 0 ? { ...resume, isDefault: true } : resume);
+  }
   let skills: string[];
   try {
     const parsed: unknown = JSON.parse(profile.skills);
@@ -38,7 +50,13 @@ async function ResumeContent() {
   return (
     <>
       <SiteHeader user={user} />
-      <ResumeBuilder profile={{ ...profile, skills }} initialResume={{
+    <ResumeBuilder
+      profile={{ ...profile, skills }}
+      initialResumes={resumes.map((resume) => ({
+        id: resume.id,
+        title: resume.title ?? "My Resume",
+        template: parseResumeTemplate(resume.template ?? "classic"),
+        isDefault: resume.isDefault ?? false,
         summary: resume.summary,
         targetRole: resume.targetRole,
         sections: resume.sections.map(({ kind, title, organization, startDate, endDate, description }) => ({
@@ -49,7 +67,8 @@ async function ResumeContent() {
           endDate,
           description,
         })),
-      }} />
+      }))}
+    />
     </>
   );
 }
@@ -59,4 +78,9 @@ function parseResumeSectionKind(value: string): "WORK" | "EDUCATION" | "CERTIFIC
     return value;
   }
   throw new Error("Saved resume section has an unsupported type.");
+}
+
+function parseResumeTemplate(value: string): "classic" | "modern" | "compact" {
+  if (value === "classic" || value === "modern" || value === "compact") return value;
+  throw new Error("Saved resume template is unsupported.");
 }

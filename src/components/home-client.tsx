@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import VerifiedBadge from "@/components/verified-badge";
 import FeaturedBadge from "@/components/featured-badge";
 import DemoBadge from "@/components/demo-badge";
-import { JOB_CATEGORIES, jobCategorySlug } from "@/lib/job-categories";
+import { jobCategorySlug } from "@/lib/job-categories";
 import { JOB_LOCATIONS } from "@/lib/job-locations";
 
 export type Job = {
@@ -153,12 +153,14 @@ export default function HomeClient({
   initialJobs,
   initiallySavedJobIds,
   stats,
+  categories,
   categoryCounts,
   companies,
 }: {
   initialJobs: Job[];
   initiallySavedJobIds: string[];
   stats: HomeStats;
+  categories: { name: string; icon: string }[];
   categoryCounts: Record<string, number>;
   companies: HomepageCompany[];
 }) {
@@ -274,7 +276,7 @@ export default function HomeClient({
               <span className="sr-only">Select a category</span>
               <select onChange={(event) => setCategory(event.target.value)} value={category}>
                 <option>All categories</option>
-                {JOB_CATEGORIES.map((item) => <option key={item.name}>{item.name}</option>)}
+                {categories.map((item) => <option key={item.name}>{item.name}</option>)}
               </select>
             </label>
             <button aria-label="Search jobs" className="button button-primary search-button" type="submit">
@@ -318,7 +320,7 @@ export default function HomeClient({
           <p className="section-description">Find a role that fits your skills and the way you want to grow.</p>
         </div>
         <div className="category-grid">
-          {JOB_CATEGORIES.map((item, index) => (
+          {categories.map((item, index) => (
             <Link
               aria-label={`Browse ${item.name} jobs`}
               className="category-card"

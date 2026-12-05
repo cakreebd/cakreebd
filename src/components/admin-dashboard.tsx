@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import DashboardSidebar from "@/components/dashboard-sidebar";
@@ -21,7 +21,15 @@ type Overview = {
   counts: { employers: number; jobSeekers: number; jobs: number; activeJobs: number; pendingReviews: number; pendingVerifications: number };
 };
 
-export default function AdminDashboard({ section }: { section: string }) {
+type AdminCategory = { id: string; name: string; active: boolean; createdAt: string };
+
+export default function AdminDashboard({
+  section,
+  initialCategories,
+}: {
+  section: string;
+  initialCategories: AdminCategory[];
+}) {
   const searchParams = useSearchParams();
   const employerId = searchParams.get("employerId");
   const [data, setData] = useState<Overview | null>(null);
@@ -29,11 +37,15 @@ export default function AdminDashboard({ section }: { section: string }) {
   const [message, setMessage] = useState("");
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
+  const [categories, setCategories] = useState<AdminCategory[]>(initialCategories);
+  const [categoryName, setCategoryName] = useState("");
+  const [categoryBusy, setCategoryBusy] = useState(false);
   const sectionTitles: Record<string, string> = {
     overview: "Admin dashboard",
     verifications: "Company verifications",
     reviews: "Company reviews",
     jobs: "Job listings",
+    categories: "Job categories",
     employers: "Employers",
     users: "Job seekers",
   };
@@ -55,6 +67,62 @@ export default function AdminDashboard({ section }: { section: string }) {
       .then(setData)
       .catch((loadError: unknown) => setError(loadError instanceof Error ? loadError.message : "Admin data could not be loaded."));
   }, [fetchOverview]);
+
+  const loadCategories = useCallback(async () => {
+    const response = await fetch("/api/admin/categories");
+    const result = (await response.json()) as { categories?: AdminCategory[]; error?: string };
+    if (!response.ok || !result.categories) {
+      throw new Error(result.error ?? "Job categories could not be loaded.");
+    }
+    setCategories(result.categories);
+  }, []);
+
+  async function createCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    setCategoryBusy(true);
+    try {
+      const response = await fetch("/api/admin/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: categoryName }),
+      });
+      const result = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setError(result.error ?? "The category could not be created.");
+        return;
+      }
+      setCategoryName("");
+      await loadCategories();
+      setMessage("Job category created.");
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : "Could not reach the server. Please try again.");
+    } finally {
+      setCategoryBusy(false);
+    }
+  }
+
+  async function setCategoryActive(category: AdminCategory) {
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/admin/categories/${category.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: !category.active }),
+      });
+      const result = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setError(result.error ?? "The category could not be updated.");
+        return;
+      }
+      await loadCategories();
+      setMessage(`Category ${category.active ? "deactivated" : "activated"}.`);
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : "Could not reach the server. Please try again.");
+    }
+  }
 
   async function update(path: string, payload: Record<string, unknown>, success: string) {
     setError("");
@@ -150,6 +218,23 @@ export default function AdminDashboard({ section }: { section: string }) {
               <button className="subtle-button" onClick={() => update(`/api/admin/jobs/${job.id}`, { status: job.status === "ACTIVE" ? "CLOSED" : "ACTIVE" }, "Job status updated.")} type="button">{job.status === "ACTIVE" ? "Close listing" : "Reopen listing"}</button>
             </article>
           ))}{visibleJobs.length === 0 && <div className="dashboard-empty"><p>{normalizedSearch ? "No listings match your search." : employerId ? "This employer has no job listings." : "No job listings found."}</p></div>}</div>
+        </section>}
+        {section === "categories" &&
+        <section className="dashboard-card">
+          <div className="dashboard-card-heading"><div><p className="section-kicker">JOB CLASSIFICATION</p><h2>Manage job categories</h2></div><span className="count-badge">{categories.filter((category) => category.active).length} active</span></div>
+          <p>Active categories appear in the employer job-posting form. Deactivating a category keeps it on existing listings but removes it from new posts.</p>
+          <form className="dashboard-form admin-category-form" onSubmit={createCategory}>
+            <label>New category name<input maxLength={80} minLength={2} onChange={(event) => setCategoryName(event.target.value)} placeholder="e.g. Hospitality" required value={categoryName} /></label>
+            <button className="button button-primary" disabled={categoryBusy} type="submit">{categoryBusy ? "Adding..." : "Add category"}</button>
+          </form>
+          {categories.length
+            ? <div className="dashboard-list">{categories.map((category) => (
+              <article className="activity-row" key={category.id}>
+                <div><strong>{category.name}</strong><p>{category.active ? "Available to employers" : "Inactive · existing job posts are unchanged"}</p></div>
+                <button className="subtle-button" onClick={() => setCategoryActive(category)} type="button">{category.active ? "Deactivate" : "Activate"}</button>
+              </article>
+            ))}</div>
+            : <div className="dashboard-empty"><p>Loading categories or no categories have been created yet.</p></div>}
         </section>}
         {(section === "overview" || section === "employers") &&
         <section className="dashboard-card">

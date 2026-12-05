@@ -13,6 +13,7 @@ import { addCalendarMonth } from "@/lib/job-deadline";
 import { EMPLOYER_PLANS, isEmployerPlan, type EmployerPlanKey } from "@/lib/employer-plans";
 import { parseJobPostDetails } from "@/lib/job-post-details";
 import { prisma } from "@/lib/prisma";
+import { attemptUserNotificationDelivery } from "@/lib/notification-delivery";
 
 const createJobSchema = z.object({
   title: z.string().trim().min(3).max(140),
@@ -137,6 +138,11 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return badRequest("Check the job title, category, and job details.");
   }
+  const activeCategory = await prisma.jobCategory.findFirst({
+    where: { name: parsed.data.category, active: true },
+    select: { name: true },
+  });
+  if (!activeCategory) return badRequest("Choose an active job category from the list.");
   const parsedDetails = parseJobPostDetails(parsed.data.details);
   if (parsedDetails.errors.length > 0) {
     return badRequest(parsedDetails.errors.join(" "));
@@ -244,6 +250,28 @@ export async function POST(request: Request) {
         : `Your ${packageDetails.name} package allows ${packageDetails.activeJobLimit} active job${packageDetails.activeJobLimit === 1 ? "" : "s"}. Close an active job before posting another.`,
       code: result.limitReached,
     }, { status: 409 });
+  }
+  const followerLookup = await Promise.allSettled([prisma.companyFollow.findMany({
+    where: { employerId: user.id },
+    select: { userId: true },
+  })]);
+  if (followerLookup[0].status === "rejected") {
+    console.error("Could not load company followers after a job was posted.", followerLookup[0].reason);
+  } else {
+    const deliveries = await Promise.allSettled(followerLookup[0].value.map(async ({ userId }) => {
+      const notification = {
+        title: "A company you follow posted a job",
+        message: `${companyName} is hiring for ${result.job.title}.`,
+        href: `/jobs/${result.job.id}`,
+      };
+      await prisma.notification.create({ data: { userId, ...notification } });
+      await attemptUserNotificationDelivery(userId, notification);
+    }));
+    for (const delivery of deliveries) {
+      if (delivery.status === "rejected") {
+        console.error("Could not notify a company follower about a new job.", delivery.reason);
+      }
+    }
   }
   return NextResponse.json({ job: toPublicJob(result.job) }, { status: 201 });
 }
