@@ -38,6 +38,7 @@ model User {
   jobs         Job[]
   applications JobApplication[]
   savedJobs    SavedJob[]
+  reports      JobReport[]
   jobAlerts    JobAlert[]
   notifications Notification[]
   employerPlan EmployerPlan?
@@ -93,6 +94,7 @@ model Job {
   employer       User     @relation(fields: [employerId], references: [id], onDelete: Cascade)
   applications   JobApplication[]
   savedBy        SavedJob[]
+  reports        JobReport[]
   analyticsEvents JobAnalyticsEvent[]
 
   @@index([status, createdAt])
@@ -100,6 +102,24 @@ model Job {
   @@index([status, featuredUntil, createdAt])
   @@index([category, location, employmentType, workMode])
   @@index([employerId])
+}
+
+model JobReport {
+  id         String   @id @default(cuid()) @map("_id")
+  jobId      String
+  reporterId String
+  reason     String
+  details    String?
+  status     String   @default("PENDING")
+  adminNote  String?
+  createdAt  DateTime @default(now())
+  reviewedAt DateTime?
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, reporterId])
+  @@index([status, createdAt])
+  @@index([reporterId, createdAt])
 }
 
 model JobCategory {

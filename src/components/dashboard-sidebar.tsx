@@ -32,6 +32,7 @@ const navigation = {
     { href: "/admin/verifications", label: "Verifications", section: "verifications" },
     { href: "/admin/reviews", label: "Company reviews", section: "reviews" },
     { href: "/admin/jobs", label: "Job listings", section: "jobs" },
+    { href: "/admin/job-reports", label: "Job reports", section: "job-reports" },
     { href: "/admin/categories", label: "Job categories", section: "categories" },
     { href: "/admin/employers", label: "Employers", section: "employers" },
     { href: "/admin/users", label: "Job seekers", section: "users" },

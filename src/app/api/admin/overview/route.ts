@@ -89,6 +89,7 @@ export async function GET(request: Request) {
       prisma.job.count({ where: { status: "ACTIVE" } }),
       prisma.companyReview.count({ where: { status: "PENDING" } }),
       prisma.companyVerification.count({ where: { status: "PENDING" } }),
+      prisma.jobReport.count({ where: { status: "PENDING" } }),
     ]),
   ]);
 
@@ -105,6 +106,7 @@ export async function GET(request: Request) {
       activeJobs: counts[3],
       pendingReviews: counts[4],
       pendingVerifications: counts[5],
+      pendingReports: counts[6],
     },
   });
 }

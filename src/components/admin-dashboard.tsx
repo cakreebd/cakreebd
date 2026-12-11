@@ -18,10 +18,27 @@ type Overview = {
     submittedAt: string;
     employer: { id: string; email: string; companyName: string | null; website: string | null };
   }[];
-  counts: { employers: number; jobSeekers: number; jobs: number; activeJobs: number; pendingReviews: number; pendingVerifications: number };
+  counts: { employers: number; jobSeekers: number; jobs: number; activeJobs: number; pendingReviews: number; pendingVerifications: number; pendingReports: number };
 };
 
 type AdminCategory = { id: string; name: string; active: boolean; createdAt: string };
+type JobReport = {
+  id: string;
+  reason: string;
+  details: string | null;
+  status: string;
+  adminNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  job: {
+    id: string;
+    title: string;
+    companyName: string;
+    status: string;
+    employer: { id: string; name: string; email: string };
+  };
+  reporter: { name: string; email: string };
+};
 
 export default function AdminDashboard({
   section,
@@ -38,6 +55,9 @@ export default function AdminDashboard({
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [categories, setCategories] = useState<AdminCategory[]>(initialCategories);
+  const [jobReports, setJobReports] = useState<JobReport[]>([]);
+  const [reportStatusFilter, setReportStatusFilter] = useState("PENDING");
+  const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
   const [categoryName, setCategoryName] = useState("");
   const [categoryBusy, setCategoryBusy] = useState(false);
   const sectionTitles: Record<string, string> = {
@@ -45,6 +65,7 @@ export default function AdminDashboard({
     verifications: "Company verifications",
     reviews: "Company reviews",
     jobs: "Job listings",
+    "job-reports": "Job safety reports",
     categories: "Job categories",
     employers: "Employers",
     users: "Job seekers",
@@ -67,6 +88,24 @@ export default function AdminDashboard({
       .then(setData)
       .catch((loadError: unknown) => setError(loadError instanceof Error ? loadError.message : "Admin data could not be loaded."));
   }, [fetchOverview]);
+
+  const loadJobReports = useCallback(async () => {
+    const response = await fetch(`/api/admin/job-reports?status=${reportStatusFilter}`);
+    const result = await response.json() as { reports?: JobReport[]; error?: string };
+    if (!response.ok || !result.reports) {
+      throw new Error(result.error ?? "Job reports could not be loaded.");
+    }
+    return result.reports;
+  }, [reportStatusFilter]);
+
+  useEffect(() => {
+    if (section !== "job-reports") return;
+    loadJobReports()
+      .then(setJobReports)
+      .catch((loadError: unknown) => {
+        setError(loadError instanceof Error ? loadError.message : "Job reports could not be loaded.");
+      });
+  }, [loadJobReports, section]);
 
   const loadCategories = useCallback(async () => {
     const response = await fetch("/api/admin/categories");
@@ -141,6 +180,28 @@ export default function AdminDashboard({
     }
   }
 
+  async function reviewJobReport(report: JobReport, decision: "UPHELD" | "DISMISSED") {
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/admin/job-reports/${report.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision, adminNote: reportNotes[report.id] || null }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) {
+        setError(result.error ?? "The report could not be reviewed.");
+        return;
+      }
+      setJobReports(await loadJobReports());
+      await load();
+      setMessage(decision === "UPHELD" ? "Report upheld and listing paused." : "Report dismissed.");
+    } catch (reviewError) {
+      setError(reviewError instanceof Error ? reviewError.message : "Could not reach the server. Please try again.");
+    }
+  }
+
   const normalizedSearch = search.trim().toLowerCase();
   const visibleEmployers = data?.employers.filter((employer) =>
     `${employer.name} ${employer.email} ${employer.companyName ?? ""}`.toLowerCase().includes(normalizedSearch),
@@ -165,6 +226,7 @@ export default function AdminDashboard({
       {section === "overview" && <div className="dashboard-quick-links">
         <Link href="/admin/verifications"><strong>Verifications</strong><span>Review company registrations →</span></Link>
         <Link href="/admin/reviews"><strong>Company reviews</strong><span>Moderate employer feedback →</span></Link>
+        <Link href="/admin/job-reports"><strong>Job safety reports</strong><span>Review candidate reports about listings →</span></Link>
         <Link href="/admin/jobs"><strong>Job listings</strong><span>Review recent job posts →</span></Link>
         <Link href="/admin/employers"><strong>Employers</strong><span>Browse companies and their job posts →</span></Link>
         <Link href="/admin/users"><strong>Job seekers</strong><span>Browse candidate accounts →</span></Link>
@@ -172,7 +234,12 @@ export default function AdminDashboard({
       {(error || message) && <p className={error ? "form-error" : "form-success"} role={error ? "alert" : "status"}>{error || message}</p>}
       {!data ? <p>Loading administration data…</p> : <>
         {section === "overview" && <>
-          <div className="employer-stats"><div><strong>{data.counts.employers}</strong><span>Employers</span></div><div><strong>{data.counts.jobSeekers}</strong><span>Job seekers</span></div><div><strong>{data.counts.activeJobs} / {data.counts.jobs}</strong><span>Active job listings</span></div><div><strong>{data.counts.pendingReviews + data.counts.pendingVerifications}</strong><span>Items awaiting review</span></div></div>
+          <div className="employer-stats">
+            <div><strong>{data.counts.employers}</strong><span>Employers</span></div>
+            <div><strong>{data.counts.jobSeekers}</strong><span>Job seekers</span></div>
+            <div><strong>{data.counts.activeJobs} / {data.counts.jobs}</strong><span>Active job listings</span></div>
+            <div><strong>{data.counts.pendingReviews + data.counts.pendingVerifications + data.counts.pendingReports}</strong><span>Items awaiting review</span></div>
+          </div>
           <section aria-label="Marketplace pulse" className="admin-market-pulse">
             <div className="admin-market-pulse-heading"><div><p className="section-kicker">MARKETPLACE PULSE</p><h2>People powering Cakree</h2></div><span>{totalAccounts.toLocaleString()} accounts</span></div>
             <div aria-label={`${employerShare}% employers and ${100 - employerShare}% job seekers`} className="admin-market-track">
@@ -218,6 +285,36 @@ export default function AdminDashboard({
               <button className="subtle-button" onClick={() => update(`/api/admin/jobs/${job.id}`, { status: job.status === "ACTIVE" ? "CLOSED" : "ACTIVE" }, "Job status updated.")} type="button">{job.status === "ACTIVE" ? "Close listing" : "Reopen listing"}</button>
             </article>
           ))}{visibleJobs.length === 0 && <div className="dashboard-empty"><p>{normalizedSearch ? "No listings match your search." : employerId ? "This employer has no job listings." : "No job listings found."}</p></div>}</div>
+        </section>}
+        {section === "job-reports" &&
+        <section className="dashboard-card">
+          <div className="dashboard-card-heading"><div><p className="section-kicker">LISTING SAFETY</p><h2>Candidate reports</h2></div><span className="count-badge">{jobReports.length}</span></div>
+          <label className="admin-search">Show reports<select onChange={(event) => setReportStatusFilter(event.target.value)} value={reportStatusFilter}>
+            <option value="PENDING">Needs review</option>
+            <option value="UPHELD">Upheld</option>
+            <option value="DISMISSED">Dismissed</option>
+            <option value="ALL">All reports</option>
+          </select></label>
+          {jobReports.length ? <div className="dashboard-list">{jobReports.map((report) => (
+            <article className="activity-row admin-row" key={report.id}>
+              <div className="verification-details">
+                <strong>{report.job.title} · {report.job.companyName}</strong>
+                <p>Listing status: {report.job.status} · Employer: {report.job.employer.name} ({report.job.employer.email})</p>
+                <p>Reported by {report.reporter.name} ({report.reporter.email}) · {reportReasonLabel(report.reason)}</p>
+                {report.details && <p className="job-report-details">{report.details}</p>}
+                <small>Submitted {formatDate(report.createdAt)} · Report status: {report.status.toLowerCase()}</small>
+                {report.adminNote && <p>Admin note: {report.adminNote}</p>}
+                {report.status === "PENDING" && <label>Internal review note<textarea maxLength={1000} onChange={(event) => setReportNotes((current) => ({ ...current, [report.id]: event.target.value }))} rows={2} value={reportNotes[report.id] ?? ""} /></label>}
+              </div>
+              <div className="admin-actions">
+                <Link className="subtle-button" href={`/jobs/${report.job.id}`} target="_blank">View listing ↗</Link>
+                {report.status === "PENDING" && <>
+                  <button className="button button-outline" onClick={() => reviewJobReport(report, "UPHELD")} type="button">Uphold & pause job</button>
+                  <button className="subtle-button" onClick={() => reviewJobReport(report, "DISMISSED")} type="button">Dismiss report</button>
+                </>}
+              </div>
+            </article>
+          ))}</div> : <div className="dashboard-empty"><p>{reportStatusFilter === "PENDING" ? "No job reports are awaiting review." : "No reports found for this filter."}</p></div>}
         </section>}
         {section === "categories" &&
         <section className="dashboard-card">
@@ -277,5 +374,16 @@ function registrationAuthorityLabel(authority: string) {
     case "TIN_BIN": return "TIN / BIN";
     case "OTHER": return "Other registration";
     default: return authority;
+  }
+}
+
+function reportReasonLabel(reason: string) {
+  switch (reason) {
+    case "SCAM": return "Possible scam or payment request";
+    case "MISLEADING": return "Misleading or inaccurate information";
+    case "DISCRIMINATORY": return "Discriminatory content";
+    case "EXPIRED": return "Position may no longer be available";
+    case "OTHER": return "Other concern";
+    default: return reason;
   }
 }

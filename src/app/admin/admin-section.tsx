@@ -17,7 +17,7 @@ async function AdminContent({ section }: { section: string }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "ADMIN") redirect("/dashboard");
-  if (!["overview", "verifications", "reviews", "jobs", "categories", "employers", "users"].includes(section)) redirect("/admin");
+  if (!["overview", "verifications", "reviews", "jobs", "job-reports", "categories", "employers", "users"].includes(section)) redirect("/admin");
   const categories = section === "categories" ? await getAllJobCategories() : [];
   return <><SiteHeader user={user} /><AdminDashboard section={section} initialCategories={categories.map((category) => ({
     ...category,

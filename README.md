@@ -47,6 +47,7 @@ Use a separate job-seeker account to try candidate profiles, saved jobs, CV uplo
 - Employer job-posting packages with active-job limits and featured listing placement on Growth
 - Multiple candidate resume profiles with three single-column templates, printable / Save as PDF output, browser spell-check, and a deterministic ATS-readiness checklist (no AI-generated content)
 - Verified company reviews, published after admin moderation
+- Candidate job reports with an admin review queue; upheld reports pause the listing and notify the employer
 - Employer company-registration submissions with admin-reviewed verification badges
 - Email updates for opted-in application/interview events and scheduled job-alert digests
 - Optional SMS job alerts and application updates after Twilio phone verification, plus opt-in browser push notifications

@@ -3613,6 +3613,70 @@ textarea:focus-visible {
   margin-top: 18px;
 }
 
+.job-report-control {
+  padding-top: 13px;
+  margin-top: 13px;
+  border-top: 1px solid #e8eee9;
+}
+
+.job-report-trigger {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.job-report-confirmation {
+  margin: 0;
+  color: #647168;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.job-report-form {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+}
+
+.job-report-form > p {
+  margin: 0;
+  color: #758178;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.job-report-form label {
+  display: grid;
+  gap: 6px;
+  color: #55645a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.job-report-form select,
+.job-report-form textarea {
+  width: 100%;
+  padding: 9px 10px;
+  color: #26352b;
+  background: #fff;
+  border: 1px solid #dce4de;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.job-report-details {
+  max-width: 680px;
+  padding: 10px;
+  color: #4e5e53;
+  background: #f7f9f7;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+
 .resume-empty {
   margin-top: 25px;
   color: #879189;

@@ -8,6 +8,7 @@ import VerifiedBadge from "@/components/verified-badge";
 import FeaturedBadge from "@/components/featured-badge";
 import DemoBadge from "@/components/demo-badge";
 import JobViewTracker from "@/components/job-analytics-tracker";
+import ReportJobForm from "@/components/report-job-form";
 import { getCurrentUser } from "@/lib/auth";
 import { formatSalary, isValidJobId, parseTags, postedLabel } from "@/lib/jobs";
 import { hasFormattedJobPostDetails } from "@/lib/job-post-details";
@@ -43,6 +44,9 @@ async function JobDetailContent({ params }: PageProps) {
       savedBy: user?.role === "JOB_SEEKER"
         ? { where: { userId: user.id }, select: { id: true } }
         : false,
+      reports: user?.role === "JOB_SEEKER"
+        ? { where: { reporterId: user.id }, select: { status: true } }
+        : false,
     },
   });
   if (!job) notFound();
@@ -52,6 +56,7 @@ async function JobDetailContent({ params }: PageProps) {
   const isDemo = isDemoCompany(job.companyName);
   const applied = Array.isArray(job.applications) && job.applications.length > 0;
   const saved = Array.isArray(job.savedBy) && job.savedBy.length > 0;
+  const existingReport = Array.isArray(job.reports) ? job.reports[0]?.status ?? null : null;
   const hasCompanyProfile = job.companyName === job.employer.companyName;
   const relatedWhere = {
     id: { not: job.id },
@@ -181,6 +186,11 @@ async function JobDetailContent({ params }: PageProps) {
               <span>Save this job for later</span>
               <SaveJobButton initiallySaved={saved} jobId={job.id} />
             </div>
+            {!isDemo && <ReportJobForm
+              existingStatus={existingReport}
+              jobId={job.id}
+              signedIn={user?.role === "JOB_SEEKER"}
+            />}
           </div>
           <section aria-labelledby="company-about-heading" className="detail-action-card company-about">
             <p className="section-kicker">THE EMPLOYER</p>
