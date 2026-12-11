@@ -1,11 +1,30 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import SiteHeader from "@/components/site-header";
 import { getCurrentUser } from "@/lib/auth";
 import { CAREER_RESOURCES } from "@/lib/career-resources";
 
 type PageProps = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const resource = CAREER_RESOURCES.find((item) => item.slug === slug);
+  if (!resource) return { robots: { index: false, follow: true } };
+  return {
+    title: resource.title,
+    description: resource.summary,
+    alternates: { canonical: `/career-resources/${slug}` },
+    openGraph: {
+      type: "article",
+      title: resource.title,
+      description: resource.summary,
+      url: `/career-resources/${slug}`,
+    },
+    twitter: { title: resource.title, description: resource.summary },
+  };
+}
 
 export default function CareerResourcePage({ params }: PageProps) {
   return <Suspense fallback={<main className="route-loading" aria-label="Loading career guide" />}><CareerResourceContent params={params} /></Suspense>;

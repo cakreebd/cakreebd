@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import DemoBadge from "@/components/demo-badge";
 import FeaturedBadge from "@/components/featured-badge";
 import SiteHeader from "@/components/site-header";
@@ -8,11 +9,42 @@ import VerifiedBadge from "@/components/verified-badge";
 import { getCurrentUser } from "@/lib/auth";
 import { jobLocationFromSlug } from "@/lib/job-locations";
 import { formatSalary, postedLabel } from "@/lib/jobs";
-import { isDemoCompany } from "@/lib/demo-content";
+import { DEMO_COMPANY_PREFIX, isDemoCompany } from "@/lib/demo-content";
 import { expireJobs } from "@/lib/featured-jobs";
 import { prisma } from "@/lib/prisma";
 
 type PageProps = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const location = jobLocationFromSlug(slug);
+  if (!location) return { robots: { index: false, follow: true } };
+  const liveJobCount = await prisma.job.count({
+    where: {
+      status: "ACTIVE",
+      deadlineAt: { gt: new Date() },
+      NOT: { companyName: { startsWith: DEMO_COMPANY_PREFIX } },
+      ...(location.slug === "remote"
+        ? { OR: [{ location: { contains: "Remote" } }, { workMode: "Remote" }] }
+        : { location: { contains: location.name } }),
+    },
+  });
+  return {
+    title: `${location.name} Jobs in Bangladesh`,
+    description: `${location.detail}. Search current ${location.name.toLowerCase()} job openings and career opportunities on Cakree.`,
+    alternates: { canonical: `/jobs/location/${slug}` },
+    openGraph: {
+      title: `${location.name} Jobs in Bangladesh`,
+      description: `${location.detail}. Search current ${location.name.toLowerCase()} job openings on Cakree.`,
+      url: `/jobs/location/${slug}`,
+    },
+    twitter: {
+      title: `${location.name} Jobs in Bangladesh`,
+      description: `${location.detail}. Search current ${location.name.toLowerCase()} job openings on Cakree.`,
+    },
+    ...(liveJobCount === 0 ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 export default function JobLocationPage({ params }: PageProps) {
   return <Suspense fallback={<main className="route-loading" aria-label="Loading location jobs" />}><LocationContent params={params} /></Suspense>;

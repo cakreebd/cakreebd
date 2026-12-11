@@ -1,11 +1,37 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import type { Metadata } from "next";
+import JsonLd from "@/components/json-ld";
 import SiteHeader from "@/components/site-header";
 import { getCurrentUser } from "@/lib/auth";
 import { parsePortfolioRecord } from "@/lib/portfolio";
 import { prisma } from "@/lib/prisma";
+import { getSiteUrl } from "@/lib/seo";
 
 type PageProps = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const portfolio = await prisma.candidatePortfolio.findFirst({
+    where: { slug, isPublic: true },
+    select: {
+      headline: true,
+      summary: true,
+      user: { select: { name: true, headline: true } },
+    },
+  });
+  if (!portfolio) return { robots: { index: false, follow: true } };
+  const title = portfolio.user.name;
+  const description = (portfolio.summary || portfolio.headline || portfolio.user.headline
+    || `View ${title}'s professional portfolio on Cakree.`).replace(/\s+/g, " ").trim().slice(0, 155);
+  return {
+    title: `${title} | Professional Portfolio`,
+    description,
+    alternates: { canonical: `/portfolio/${slug}` },
+    openGraph: { type: "profile", title, description, url: `/portfolio/${slug}` },
+    twitter: { title, description },
+  };
+}
 
 export default function CandidatePortfolioPage({ params }: PageProps) {
   return <Suspense fallback={<main className="route-loading" aria-label="Loading portfolio" />}><PortfolioContent params={params} /></Suspense>;
@@ -47,6 +73,28 @@ async function PortfolioContent({ params }: PageProps) {
   }
   return (
     <>
+      <JsonLd data={{
+        "@context": "https://schema.org",
+        "@type": "Person",
+        name: portfolio.user.name,
+        url: getSiteUrl(`/portfolio/${slug}`),
+        ...(data.headline || portfolio.user.headline
+          ? { jobTitle: data.headline || portfolio.user.headline }
+          : {}),
+        ...(portfolio.user.location
+          ? { address: { "@type": "PostalAddress", addressLocality: portfolio.user.location } }
+          : {}),
+        ...(skills.length ? { knowsAbout: skills } : {}),
+        ...([
+          ...(data.website ? [data.website] : []),
+          ...data.links.map((link) => link.url),
+        ].length ? {
+          sameAs: [
+            ...(data.website ? [data.website] : []),
+            ...data.links.map((link) => link.url),
+          ],
+        } : {}),
+      }} />
       <SiteHeader user={user} />
       <main className="page-shell public-portfolio">
         <header className="public-portfolio-hero">

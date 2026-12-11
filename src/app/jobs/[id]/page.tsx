@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import ApplyButton from "@/components/apply-button";
 import SaveJobButton from "@/components/save-job-button";
 import SiteHeader from "@/components/site-header";
@@ -9,13 +10,43 @@ import FeaturedBadge from "@/components/featured-badge";
 import DemoBadge from "@/components/demo-badge";
 import JobViewTracker from "@/components/job-analytics-tracker";
 import ReportJobForm from "@/components/report-job-form";
+import JsonLd from "@/components/json-ld";
 import { getCurrentUser } from "@/lib/auth";
 import { formatSalary, isValidJobId, parseTags, postedLabel } from "@/lib/jobs";
 import { hasFormattedJobPostDetails } from "@/lib/job-post-details";
 import { prisma } from "@/lib/prisma";
 import { isDemoCompany } from "@/lib/demo-content";
+import { getSiteUrl, jobDescriptionHtml, jobEmploymentSchemaValue } from "@/lib/seo";
 
 type PageProps = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  if (!isValidJobId(id)) return { robots: { index: false, follow: true } };
+  const job = await prisma.job.findFirst({
+    where: { id, status: "ACTIVE" },
+    select: { title: true, companyName: true, location: true, description: true, deadlineAt: true },
+  });
+  if (!job) return { robots: { index: false, follow: true } };
+  const description = job.description.replace(/\s+/g, " ").trim().slice(0, 155);
+  const shouldIndex = !isDemoCompany(job.companyName) && job.deadlineAt > new Date();
+  return {
+    title: `${job.title} at ${job.companyName}`,
+    description: `${description}${description.length === 155 ? "…" : ""}`,
+    alternates: { canonical: `/jobs/${id}` },
+    openGraph: {
+      type: "website",
+      title: `${job.title} at ${job.companyName}`,
+      description: `${job.title} in ${job.location}. View details and apply on Cakree.`,
+      url: `/jobs/${id}`,
+    },
+    twitter: {
+      title: `${job.title} at ${job.companyName}`,
+      description: `${job.title} in ${job.location}. View details and apply on Cakree.`,
+    },
+    ...(shouldIndex ? {} : { robots: { index: false, follow: true } }),
+  };
+}
 
 export default function JobDetailPage({ params }: PageProps) {
   return <Suspense fallback={<main className="route-loading" aria-label="Loading job details" />}><JobDetailContent params={params} /></Suspense>;
@@ -54,6 +85,7 @@ async function JobDetailContent({ params }: PageProps) {
   const tags = parseTags(job.tags);
   const hasFormattedDetails = hasFormattedJobPostDetails(job.description);
   const isDemo = isDemoCompany(job.companyName);
+  const isExpired = job.deadlineAt <= new Date();
   const applied = Array.isArray(job.applications) && job.applications.length > 0;
   const saved = Array.isArray(job.savedBy) && job.savedBy.length > 0;
   const existingReport = Array.isArray(job.reports) ? job.reports[0]?.status ?? null : null;
@@ -103,6 +135,53 @@ async function JobDetailContent({ params }: PageProps) {
 
   return (
     <>
+      {!isDemo && !isExpired && <JsonLd data={{
+        "@context": "https://schema.org",
+        "@type": "JobPosting",
+        title: job.title,
+        description: [
+          `<p>${jobDescriptionHtml(job.description)}</p>`,
+          `<h2>Requirements</h2><p>${jobDescriptionHtml(job.requirements)}</p>`,
+          job.benefits ? `<h2>Benefits</h2><p>${jobDescriptionHtml(job.benefits)}</p>` : "",
+        ].filter(Boolean).join(""),
+        identifier: { "@type": "PropertyValue", name: "Cakree", value: job.id },
+        datePosted: job.createdAt.toISOString(),
+        validThrough: job.deadlineAt.toISOString(),
+        employmentType: jobEmploymentSchemaValue(job.employmentType) ?? undefined,
+        hiringOrganization: {
+          "@type": "Organization",
+          name: job.companyName,
+          sameAs: job.employer.website || undefined,
+          url: getSiteUrl(`/companies/${job.employer.id}`),
+        },
+        jobLocation: job.workMode === "Remote" ? undefined : {
+          "@type": "Place",
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: job.location,
+            addressCountry: "BD",
+          },
+        },
+        ...(job.workMode === "Remote" ? {
+          jobLocationType: "TELECOMMUTE",
+          applicantLocationRequirements: { "@type": "Country", name: "Bangladesh" },
+        } : {}),
+        ...(job.salaryMin !== null || job.salaryMax !== null ? {
+          baseSalary: {
+            "@type": "MonetaryAmount",
+            currency: "BDT",
+            value: {
+              "@type": "QuantitativeValue",
+              ...(job.salaryMin !== null ? { minValue: job.salaryMin } : {}),
+              ...(job.salaryMax !== null ? { maxValue: job.salaryMax } : {}),
+              unitText: "MONTH",
+            },
+          },
+        } : {}),
+        industry: job.category,
+        ...(job.experienceLevel ? { experienceRequirements: job.experienceLevel } : {}),
+        ...(job.educationRequirement ? { educationRequirements: job.educationRequirement } : {}),
+      }} />}
       <SiteHeader user={user} />
       {!isDemo && <JobViewTracker jobId={job.id} />}
       <main className="page-shell detail-layout job-detail-layout">

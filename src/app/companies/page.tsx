@@ -1,11 +1,27 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import SiteHeader from "@/components/site-header";
 import VerifiedBadge from "@/components/verified-badge";
 import DemoBadge from "@/components/demo-badge";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isDemoCompany } from "@/lib/demo-content";
+
+export const metadata: Metadata = {
+  title: "Companies Hiring in Bangladesh",
+  description: "Discover employers and explore company profiles with current job openings across Bangladesh.",
+  alternates: { canonical: "/companies" },
+  openGraph: {
+    title: "Companies Hiring in Bangladesh",
+    description: "Discover employers and explore company profiles with current job openings across Bangladesh.",
+    url: "/companies",
+  },
+  twitter: {
+    title: "Companies Hiring in Bangladesh",
+    description: "Discover employers and explore company profiles with current job openings across Bangladesh.",
+  },
+};
 
 export default function CompaniesPage() {
   return <Suspense fallback={<main className="route-loading" aria-label="Loading companies" />}><CompaniesContent /></Suspense>;

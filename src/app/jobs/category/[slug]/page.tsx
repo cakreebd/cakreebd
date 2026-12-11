@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import type { Prisma } from "@prisma/client";
 import DemoBadge from "@/components/demo-badge";
 import FeaturedBadge from "@/components/featured-badge";
@@ -10,7 +11,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { JOB_CATEGORIES, jobCategorySlug } from "@/lib/job-categories";
 import { dateDaysAgo, formatSalary, postedLabel } from "@/lib/jobs";
 import { formatJobDeadline } from "@/lib/job-deadline";
-import { isDemoCompany } from "@/lib/demo-content";
+import { DEMO_COMPANY_PREFIX, isDemoCompany } from "@/lib/demo-content";
 import { expireJobs } from "@/lib/featured-jobs";
 import { getActiveJobCategories } from "@/lib/job-category-store";
 import { prisma } from "@/lib/prisma";
@@ -19,6 +20,42 @@ type PageProps = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
+  const [{ slug }, filters, categories] = await Promise.all([
+    params,
+    searchParams,
+    getActiveJobCategories(),
+  ]);
+  const category = categories.find((item) => jobCategorySlug(item.name) === slug);
+  if (!category) return { robots: { index: false, follow: true } };
+  const liveJobCount = await prisma.job.count({
+    where: {
+      category: category.name,
+      status: "ACTIVE",
+      deadlineAt: { gt: new Date() },
+      NOT: { companyName: { startsWith: DEMO_COMPANY_PREFIX } },
+    },
+  });
+  const hasFilters = Object.values(filters).some((value) =>
+    (Array.isArray(value) ? value.some(Boolean) : Boolean(value)),
+  );
+  return {
+    title: `${category.name} Jobs in Bangladesh`,
+    description: `Explore current ${category.name.toLowerCase()} job openings across Bangladesh. Browse roles, locations, and employer opportunities on Cakree.`,
+    alternates: { canonical: `/jobs/category/${slug}` },
+    openGraph: {
+      title: `${category.name} Jobs in Bangladesh`,
+      description: `Explore current ${category.name.toLowerCase()} job openings across Bangladesh.`,
+      url: `/jobs/category/${slug}`,
+    },
+    twitter: {
+      title: `${category.name} Jobs in Bangladesh`,
+      description: `Explore current ${category.name.toLowerCase()} job openings across Bangladesh.`,
+    },
+    ...(hasFilters || liveJobCount === 0 ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 const locations = ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Remote"];
 const employmentTypes = ["Full-time", "Part-time", "Contract", "Internship", "Temporary"];

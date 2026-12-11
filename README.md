@@ -83,6 +83,10 @@ The application uses MongoDB with Prisma `db push`; Prisma Migrate and SQL migra
 
 Preview deployments should use a separate MongoDB database from production. The first MongoDB schema push creates the collections and indexes; it does not import data from the previous PostgreSQL or local SQLite databases.
 
+### Search engine indexing
+
+Set `SITE_URL` to the canonical public HTTPS origin (for example, `https://cakree.com`) in Production. The app publishes `/robots.txt` and a database-backed `/sitemap.xml` containing public pages and current, non-demo listings; filtered searches and private account areas are excluded or marked noindex. After deploying, submit `https://cakree.com/sitemap.xml` to Google Search Console and Bing Webmaster Tools. Yahoo search visibility depends largely on Bing indexing; metadata and structured data can improve discovery but cannot guarantee rankings or indexing.
+
 Employer package prices are shown in Bangladeshi taka. Paid package entitlements are granted only after bKash payment verification; checkout requires merchant credentials and a public HTTPS callback URL.
 
 ### Email delivery and job expiry

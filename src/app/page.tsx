@@ -8,8 +8,24 @@ import { DEMO_COMPANY_PREFIX, isDemoCompany } from "@/lib/demo-content";
 import { JOB_CATEGORIES } from "@/lib/job-categories";
 import { getActiveJobCategories } from "@/lib/job-category-store";
 import { prisma } from "@/lib/prisma";
+import type { Metadata } from "next";
+import JsonLd from "@/components/json-ld";
+import { getSiteUrl } from "@/lib/seo";
 
 const logoTones = ["coral", "pink", "orange", "navy", "green", "blue", "teal", "purple"];
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "Cakree | Jobs and Careers in Bangladesh",
+    description: "Search current jobs across Bangladesh and connect with employers on Cakree.",
+    url: "/",
+  },
+  twitter: {
+    title: "Cakree | Jobs and Careers in Bangladesh",
+    description: "Search current jobs across Bangladesh and connect with employers on Cakree.",
+  },
+};
 
 export default function HomePage() {
   return <Suspense fallback={<main className="route-loading" aria-label="Loading jobs" />}><HomeContent /></Suspense>;
@@ -101,6 +117,31 @@ async function HomeContent() {
 
   return (
     <>
+      <JsonLd data={{
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": `${getSiteUrl()}#organization`,
+            name: "Cakree",
+            url: getSiteUrl(),
+            description: "A job search and career platform for opportunities across Bangladesh.",
+            areaServed: { "@type": "Country", name: "Bangladesh" },
+          },
+          {
+            "@type": "WebSite",
+            "@id": `${getSiteUrl()}#website`,
+            name: "Cakree",
+            url: getSiteUrl(),
+            publisher: { "@id": `${getSiteUrl()}#organization` },
+            potentialAction: {
+              "@type": "SearchAction",
+              target: `${getSiteUrl("/jobs")}?q={search_term_string}`,
+              "query-input": "required name=search_term_string",
+            },
+          },
+        ],
+      }} />
       <SiteHeader user={user} />
       <HomeClient
         initialJobs={initialJobs}

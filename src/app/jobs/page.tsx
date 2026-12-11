@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import type { Prisma } from "@prisma/client";
 import JobSearchResults, { type SearchResultJob } from "@/components/job-search-results";
 import SiteHeader from "@/components/site-header";
@@ -13,6 +14,28 @@ import { prisma } from "@/lib/prisma";
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
+  const params = await searchParams;
+  const hasFilters = Object.values(params).some((value) =>
+    (Array.isArray(value) ? value.some(Boolean) : Boolean(value)),
+  );
+  return {
+    title: "Browse Jobs in Bangladesh",
+    description: "Search job openings across Bangladesh by title, company, location, salary, experience, and work arrangement.",
+    alternates: { canonical: "/jobs" },
+    openGraph: {
+      title: "Browse Jobs in Bangladesh",
+      description: "Search job openings across Bangladesh by title, company, location, salary, experience, and work arrangement.",
+      url: "/jobs",
+    },
+    twitter: {
+      title: "Browse Jobs in Bangladesh",
+      description: "Search job openings across Bangladesh by title, company, location, salary, experience, and work arrangement.",
+    },
+    ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 const locations = ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh", "Remote"];
 const types = ["Full-time", "Part-time", "Contract", "Internship", "Temporary"];

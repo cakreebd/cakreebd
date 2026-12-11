@@ -1,9 +1,15 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import ResumeBuilder from "@/components/resume-builder";
 import SiteHeader from "@/components/site-header";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+
+export const metadata: Metadata = {
+  title: "Resume Builder",
+  robots: { index: false, follow: false },
+};
 
 export default function ResumePage() {
   return <Suspense fallback={<main className="route-loading" aria-label="Loading resume builder" />}><ResumeContent /></Suspense>;

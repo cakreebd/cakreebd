@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import type { Metadata } from "next";
+import JsonLd from "@/components/json-ld";
 import SiteHeader from "@/components/site-header";
 import VerifiedBadge from "@/components/verified-badge";
 import FeaturedBadge from "@/components/featured-badge";
@@ -10,9 +12,55 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatSalary, parseTags } from "@/lib/jobs";
 import { expireJobs } from "@/lib/featured-jobs";
 import { prisma } from "@/lib/prisma";
-import { isDemoCompany } from "@/lib/demo-content";
+import { DEMO_COMPANY_PREFIX, isDemoCompany } from "@/lib/demo-content";
+import { getSiteUrl } from "@/lib/seo";
 
 type PageProps = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  const company = await prisma.user.findFirst({
+    where: {
+      id,
+      role: "EMPLOYER",
+      companyName: { not: null },
+    },
+    select: {
+      id: true,
+      companyName: true,
+      companyBio: true,
+      jobs: {
+        where: {
+          status: "ACTIVE",
+          deadlineAt: { gt: new Date() },
+          NOT: { companyName: { startsWith: DEMO_COMPANY_PREFIX } },
+        },
+        select: { companyName: true },
+      },
+    },
+  });
+  if (!company?.companyName) return { robots: { index: false, follow: true } };
+  const description = company.companyBio?.trim().replace(/\s+/g, " ").slice(0, 155)
+    || `Explore current job openings at ${company.companyName} on Cakree.`;
+  const shouldIndex = company.jobs.some((job) => job.companyName === company.companyName)
+    && !isDemoCompany(company.companyName);
+  return {
+    title: `${company.companyName} Jobs and Company Profile`,
+    description,
+    alternates: { canonical: `/companies/${id}` },
+    openGraph: {
+      type: "website",
+      title: `${company.companyName} Jobs and Company Profile`,
+      description,
+      url: `/companies/${id}`,
+    },
+    twitter: {
+      title: `${company.companyName} Jobs and Company Profile`,
+      description,
+    },
+    ...(shouldIndex ? {} : { robots: { index: false, follow: true } }),
+  };
+}
 
 export default function CompanyPage({ params }: PageProps) {
   return <Suspense fallback={<main className="route-loading" aria-label="Loading company profile" />}><CompanyContent params={params} /></Suspense>;
@@ -79,6 +127,14 @@ async function CompanyContent({ params }: PageProps) {
 
   return (
     <>
+      {!isDemo && jobs.length > 0 && <JsonLd data={{
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: company.companyName,
+        url: getSiteUrl(`/companies/${company.id}`),
+        ...(company.website ? { sameAs: company.website } : {}),
+        ...(company.companyBio ? { description: company.companyBio } : {}),
+      }} />}
       <SiteHeader user={user} />
       <main className="page-shell">
         <Link className="back-link" href="/jobs">← Back to job search</Link>

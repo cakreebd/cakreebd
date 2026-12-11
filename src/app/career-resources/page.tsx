@@ -1,8 +1,24 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import SiteHeader from "@/components/site-header";
 import { getCurrentUser } from "@/lib/auth";
 import { CAREER_RESOURCES } from "@/lib/career-resources";
+
+export const metadata: Metadata = {
+  title: "Career Resources and Job Search Advice",
+  description: "Explore practical CV, job application, interview, and salary guides to support your next career move.",
+  alternates: { canonical: "/career-resources" },
+  openGraph: {
+    title: "Career Resources and Job Search Advice",
+    description: "Explore practical CV, job application, interview, and salary guides to support your next career move.",
+    url: "/career-resources",
+  },
+  twitter: {
+    title: "Career Resources and Job Search Advice",
+    description: "Explore practical CV, job application, interview, and salary guides to support your next career move.",
+  },
+};
 
 export default function CareerResourcesPage() {
   return <Suspense fallback={<main className="route-loading" aria-label="Loading career resources" />}><CareerResourcesContent /></Suspense>;
